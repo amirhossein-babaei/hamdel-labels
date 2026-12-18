@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+        <TextView android:id="@+id/h_speech" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/h_speech" android:textAppearance="?attr/textAppearanceTitleLarge" />
+        <RadioGroup android:id="@+id/speech_group" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:contentDescription="@string/h_speech">
+            <RadioButton android:id="@+id/speech_announce" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/speech_announce" />
+            <RadioButton android:id="@+id/speech_tts" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/speech_tts" />
+        </RadioGroup>
+        <TextView android:id="@+id/h_delay" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="12dp"
+            android:text="@string/h_delay" android:textAppearance="?attr/textAppearanceTitleMedium" />
+        <RadioGroup android:id="@+id/delay_group" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:contentDescription="@string/h_delay">
+            <RadioButton android:id="@+id/delay_short" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/delay_short" />
+            <RadioButton android:id="@+id/delay_normal" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/delay_normal" />
+            <RadioButton android:id="@+id/delay_long" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/delay_long" />
+        </RadioGroup>
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/speak_hint" />
+
+        <TextView android:id="@+id/h_feedback" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="20dp"
+            android:text="@string/h_feedback" android:textAppearance="?attr/textAppearanceTitleLarge" />
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_vibrate" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/vibrate" />
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_captions" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/captions" />
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_notification" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/notification_action" />
+
+        <TextView android:id="@+id/h_look" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="20dp"
+            android:text="@string/h_look" android:textAppearance="?attr/textAppearanceTitleLarge" />
+        <RadioGroup android:id="@+id/theme_group" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:contentDescription="@string/h_look">
+            <RadioButton android:id="@+id/theme_system" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/theme_system" />
+            <RadioButton android:id="@+id/theme_light" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/theme_light" />
+            <RadioButton android:id="@+id/theme_dark" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/theme_dark" />
+            <RadioButton android:id="@+id/theme_contrast" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/theme_contrast" />
+        </RadioGroup>
+
+        <TextView android:id="@+id/h_language" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="20dp"
+            android:text="@string/h_language" android:textAppearance="?attr/textAppearanceTitleLarge" />
+        <RadioGroup android:id="@+id/lang_group" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:contentDescription="@string/h_language">
+            <RadioButton android:id="@+id/lang_fa" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/lang_fa" />
+            <RadioButton android:id="@+id/lang_en" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/lang_en" />
+        </RadioGroup>
+
+        <TextView android:id="@+id/h_updates" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="20dp"
+            android:text="@string/h_updates" android:textAppearance="?attr/textAppearanceTitleLarge" />
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_auto_update" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/auto_update" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btn_check_updates"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:minHeight="64dp" android:text="@string/check_updates" />
+    </LinearLayout>
+</ScrollView>

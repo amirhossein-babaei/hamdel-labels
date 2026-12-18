@@ -1,0 +1,51 @@
+{
+  "format": "hamdel-labels",
+  "version": 1,
+  "pack": {
+    "name": "Sample: media player for Windows",
+    "description": "Sample pack for a fictional Windows media player (sampleplayer.exe). For learning the format only.",
+    "author": "تیم همدل (نمونه)",
+    "language": "en",
+    "created": "2026-12-18T00:00:00Z",
+    "updated": "2026-12-18T00:00:00Z"
+  },
+  "targets": [
+    {
+      "platform": "windows",
+      "app": "sampleplayer.exe",
+      "appVersion": "1.4",
+      "labels": [
+        {
+          "match": {
+            "automationId": "btnPlay"
+          },
+          "label": "Play / Pause",
+          "role": "button"
+        },
+        {
+          "match": {
+            "automationId": "btnShuffle"
+          },
+          "label": "Shuffle",
+          "role": "toggle button"
+        },
+        {
+          "match": {
+            "windowClass": "Button",
+            "controlType": "Button",
+            "indexPath": "0/4/2"
+          },
+          "label": "Open playlist",
+          "role": "button"
+        },
+        {
+          "match": {
+            "automationId": "sliderVol"
+          },
+          "label": "Volume",
+          "role": "slider"
+        }
+      ]
+    }
+  ]
+}

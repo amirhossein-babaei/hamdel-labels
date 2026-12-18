@@ -1,0 +1,73 @@
+# Build all Hamdel Labels packages when a version tag (v*) is pushed.
+# Needs repository secrets: HAMDEL_KEYSTORE_BASE64, HAMDEL_KEYSTORE_PASSWORD, HAMDEL_KEY_ALIAS, HAMDEL_KEY_PASSWORD.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Install test tools
+        run: |
+          npm ci
+          pip install pytest
+      - name: Prepare signing key (outside the workspace)
+        env:
+          KS_B64: ${{ secrets.HAMDEL_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.HAMDEL_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.HAMDEL_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.HAMDEL_KEY_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/keys/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/keys/release.jks" "$KS_PASS" "$KEY_ALIAS" "$KEY_PASS" > "$RUNNER_TEMP/keys/keystore.properties"
+      - name: Tag must match the version (the app compares this tag with its own version)
+        if: startsWith(github.ref, 'refs/tags/')
+        run: test "${GITHUB_REF_NAME#v}" = "$(grep '^versionName=' android/version.properties | cut -d= -f2)"
+      - name: Build everything
+        env:
+          HAMDEL_KEY_PROPS: ${{ runner.temp }}/keys/keystore.properties
+          RUN_TESTS: "1"
+        run: ./build_all.sh
+      - name: Browser and website tests
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: hamdel-labels-packages
+          path: |
+            dist/*.apk
+            dist/*.apk.sha256
+            dist/*.nvda-addon
+            dist/*.zip
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          # Persian notes first; the app's update dialog shows this text.
+          body_path: dist/release-notes.md
+          files: |
+            dist/*.apk
+            dist/*.apk.sha256
+            dist/*.nvda-addon
+            dist/*-chrome-*.zip
+            dist/*-firefox-*.zip
+            site/downloads/SHA256SUMS.txt
+      - name: Clean up key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

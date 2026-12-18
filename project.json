@@ -1,0 +1,4 @@
+{
+  "repo": "amirhossein-babaei/hamdel-labels",
+  "_comment": "The one place for the GitHub repository (owner/name). The app updater and every About page read it. Change it here, then run tools/sync_project_config.py (build_all.sh does this)."
+}

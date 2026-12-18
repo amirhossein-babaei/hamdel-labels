@@ -1,0 +1,76 @@
+{
+  "format": "hamdel-labels",
+  "version": 1,
+  "pack": {
+    "name": "نمونه: صفحه‌ی آزمایشی وب",
+    "description": "بسته‌ی نمونه برای صفحه‌ی آزمایشی demo.html در وب‌سایت پروژه. این یک نمونه برای یادگیری است.",
+    "author": "تیم همدل (نمونه)",
+    "language": "fa",
+    "created": "2026-12-18T00:00:00Z",
+    "updated": "2026-12-18T00:00:00Z"
+  },
+  "targets": [
+    {
+      "platform": "web",
+      "app": "localhost",
+      "labels": [
+        {
+          "match": {
+            "selector": "#play"
+          },
+          "label": "پخش",
+          "role": "button"
+        },
+        {
+          "match": {
+            "selector": "#next"
+          },
+          "label": "آهنگ بعدی",
+          "role": "button"
+        },
+        {
+          "match": {
+            "selector": "button.icon-search"
+          },
+          "label": "جست‌وجو",
+          "role": "button"
+        },
+        {
+          "match": {
+            "xpath": "//div[@class='toolbar']/span[1]"
+          },
+          "label": "تنظیمات",
+          "hint": "تنظیمات پخش‌کننده را باز می‌کند",
+          "role": "button"
+        },
+        {
+          "match": {
+            "selector": "a.share"
+          },
+          "label": "هم‌رسانی در تلگرام",
+          "role": "link"
+        }
+      ]
+    },
+    {
+      "platform": "web",
+      "app": "127.0.0.1",
+      "labels": [
+        {
+          "match": {
+            "selector": "#play"
+          },
+          "label": "پخش",
+          "role": "button"
+        },
+        {
+          "match": {
+            "selector": "#next"
+          },
+          "label": "آهنگ بعدی",
+          "role": "button"
+        }
+      ]
+    }
+  ]
+}

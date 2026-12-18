@@ -1,0 +1,64 @@
+{
+  "format": "hamdel-labels",
+  "version": 1,
+  "pack": {
+    "name": "نمونه: برنامه‌ی یادداشت",
+    "description": "بسته‌ی نمونه برای یک برنامه‌ی یادداشت خیالی (com.example.notes). فقط برای نشان دادن قالب فایل است.",
+    "author": "تیم همدل (نمونه)",
+    "language": "fa",
+    "created": "2026-12-18T00:00:00Z",
+    "updated": "2026-12-18T00:00:00Z"
+  },
+  "targets": [
+    {
+      "platform": "android",
+      "app": "com.example.notes",
+      "appVersion": "3.2.0",
+      "labels": [
+        {
+          "match": {
+            "resourceId": "com.example.notes:id/fab_add"
+          },
+          "label": "یادداشت تازه",
+          "role": "button"
+        },
+        {
+          "match": {
+            "resourceId": "com.example.notes:id/btn_pin"
+          },
+          "label": "سنجاق کردن یادداشت",
+          "role": "button"
+        },
+        {
+          "match": {
+            "className": "android.widget.ImageButton",
+            "indexPath": "0/1/0/3"
+          },
+          "label": "منوی بیشتر",
+          "role": "button"
+        },
+        {
+          "match": {
+            "resourceId": "com.example.notes:id/btn_voice"
+          },
+          "label": "یادداشت صوتی",
+          "hint": "برای ضبط، دوبار ضربه بزنید",
+          "role": "button"
+        }
+      ]
+    },
+    {
+      "platform": "android",
+      "app": "com.example.radio",
+      "labels": [
+        {
+          "match": {
+            "resourceId": "com.example.radio:id/ib_play"
+          },
+          "label": "پخش و توقف رادیو",
+          "role": "button"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ویرایشگر بسته — Hamdel Labels</title>
+<meta name="title-fa" content="ویرایشگر بسته — Hamdel Labels">
+<meta name="title-en" content="Pack editor — Hamdel Labels">
+<meta name="description" content="Hamdel Labels: نام دادن به دکمه‌های بی‌نام در اندروید، ویندوز و وب. Name unlabeled buttons on Android, Windows and the web.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main"><span class="t" lang="fa">رفتن به محتوای اصلی</span><span class="t" lang="en">Skip to main content</span></a>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="index.html"><svg aria-hidden="true" focusable="false" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#0B6E4F"/><rect x="14" y="44" width="70" height="52" rx="12" fill="#fff" opacity=".27"/><path d="M40 56l22 14-22 14z" fill="#fff"/><path d="M74 14h36l8 8v22l-8 8H74l-14-19z" fill="#F4A259"/><circle cx="76" cy="33" r="5" fill="#fff"/></svg><span>Hamdel Labels</span></a>
+    <nav class="main" data-fa-label="منوی اصلی" data-en-label="Main menu" aria-label="منوی اصلی"><ul><li><a href="index.html"><span class="t" lang="fa">خانه</span><span class="t" lang="en">Home</span></a></li><li><a href="editor.html" aria-current="page"><span class="t" lang="fa">ویرایشگر بسته</span><span class="t" lang="en">Pack editor</span></a></li><li><a href="packs.html"><span class="t" lang="fa">کتابخانه‌ی بسته‌ها</span><span class="t" lang="en">Pack library</span></a></li><li><a href="changelog.html"><span class="t" lang="fa">تغییرات نسخه‌ها</span><span class="t" lang="en">Changelog</span></a></li><li><a href="about.html"><span class="t" lang="fa">درباره</span><span class="t" lang="en">About</span></a></li></ul></nav>
+    <button type="button" class="lang-btn" data-action="lang" lang="en"><span class="t" lang="fa">English</span><span class="t" lang="en">فارسی</span></button>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+<div class="wrap">
+<div id="status" class="status" role="status" aria-live="polite"></div>
+<h1><span class="t" lang="fa">ویرایشگر، اعتبارسنج و مبدل بسته</span><span class="t" lang="en">Pack editor, validator and converter</span></h1>
+<p><span class="t" lang="fa">همه‌چیز در همین مرورگر انجام می‌شود و فایل شما به هیچ جا فرستاده نمی‌شود.</span><span class="t" lang="en">Everything happens in your browser. Your file is not sent anywhere.</span></p>
+<section class="card" aria-labelledby="open-h">
+  <h2 id="open-h"><span class="t" lang="fa">باز کردن یا ساختن</span><span class="t" lang="en">Open or create</span></h2>
+  <label for="file-in"><span class="t" lang="fa">باز کردن فایل .hlabels</span><span class="t" lang="en">Open a <bdi dir="ltr">.hlabels</bdi> file</span></label>
+  <input type="file" id="file-in" accept=".hlabels,.json,application/json">
+  <div class="toolbar">
+    <button type="button" class="btn" id="btn-new"><span class="t" lang="fa">بسته‌ی تازه</span><span class="t" lang="en">New pack</span></button>
+    <button type="button" class="btn" id="btn-validate"><span class="t" lang="fa">اعتبارسنجی</span><span class="t" lang="en">Validate</span></button>
+    <button type="button" class="btn primary" id="btn-export"><span class="t" lang="fa">ذخیره‌ی فایل .hlabels</span><span class="t" lang="en">Save <bdi dir="ltr">.hlabels</bdi> file</span></button>
+  </div>
+  <div id="messages" tabindex="-1"></div>
+</section>
+<section class="card" aria-labelledby="pack-h" id="editor-area" hidden>
+  <h2 id="pack-h"><span class="t" lang="fa">اطلاعات بسته</span><span class="t" lang="en">Pack details</span></h2>
+  <div class="cols">
+    <div><label for="p-name"><span class="t" lang="fa">نام بسته</span><span class="t" lang="en">Pack name</span></label><input id="p-name" required></div>
+    <div><label for="p-author"><span class="t" lang="fa">سازنده</span><span class="t" lang="en">Author</span></label><input id="p-author"></div>
+    <div><label for="p-lang"><span class="t" lang="fa">زبان برچسب‌ها</span><span class="t" lang="en">Label language</span></label><input id="p-lang" dir="ltr" placeholder="fa"></div>
+  </div>
+  <label for="p-desc"><span class="t" lang="fa">توضیح</span><span class="t" lang="en">Description</span></label><textarea id="p-desc"></textarea>
+  <h2><span class="t" lang="fa">برنامه‌ها و برچسب‌ها</span><span class="t" lang="en">Apps and labels</span></h2>
+  <div id="targets"></div>
+  <button type="button" class="btn" id="btn-add-target"><span class="t" lang="fa">افزودن برنامه</span><span class="t" lang="en">Add app</span></button>
+</section>
+<section class="card" aria-labelledby="merge-h">
+  <h2 id="merge-h"><span class="t" lang="fa">ادغام با فایل دیگر</span><span class="t" lang="en">Merge another file</span></h2>
+  <label for="merge-choice"><span class="t" lang="fa">وقتی یک کنترل در هر دو فایل نام متفاوت دارد</span><span class="t" lang="en">When a control has different names in the two files</span></label>
+  <select id="merge-choice">
+    <option value="mine"><span class="t" lang="fa">نگه داشتن مال من</span><span class="t" lang="en">Keep mine</span></option>
+    <option value="theirs"><span class="t" lang="fa">گرفتن مال آن‌ها</span><span class="t" lang="en">Take theirs</span></option>
+    <option value="both"><span class="t" lang="fa">نگه داشتن هر دو</span><span class="t" lang="en">Keep both</span></option>
+  </select>
+  <label for="merge-in"><span class="t" lang="fa">فایل برای ادغام</span><span class="t" lang="en">File to merge</span></label>
+  <input type="file" id="merge-in" accept=".hlabels,.json,application/json">
+</section>
+<section class="card" aria-labelledby="conv-h">
+  <h2 id="conv-h"><span class="t" lang="fa">مبدل</span><span class="t" lang="en">Converter</span></h2>
+  <p><span class="t" lang="fa">بسته را به CSV تبدیل کنید تا در برنامه‌های صفحه‌گسترده ویرایش شود، یا یک CSV را به بسته برگردانید. ستون‌ها: platform، app، label، hint، role، match (به صورت JSON).</span><span class="t" lang="en">Convert the pack to CSV to edit it in a spreadsheet, or turn a CSV back into a pack. Columns: platform, app, label, hint, role, match (as JSON).</span></p>
+  <div class="toolbar">
+    <button type="button" class="btn" id="btn-to-csv"><span class="t" lang="fa">خروجی CSV</span><span class="t" lang="en">Export CSV</span></button>
+  </div>
+  <label for="csv-in"><span class="t" lang="fa">وارد کردن CSV</span><span class="t" lang="en">Import CSV</span></label>
+  <input type="file" id="csv-in" accept=".csv,text/csv">
+</section>
+</div>
+</main>
+<footer class="site">
+  <div class="wrap">
+    <p><span class="t" lang="fa">ساخته‌شده توسط تیم همدل</span><span class="t" lang="en">Made by Team Hamdel</span> · <a href="about.html"><span class="t" lang="fa">درباره</span><span class="t" lang="en">About</span></a></p>
+    <p><span class="t" lang="fa">نرم‌افزار آزاد (MIT و GPL برای افزونه‌ی NVDA)</span><span class="t" lang="en">Free software (MIT, GPL for the NVDA add-on)</span></p>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+<script src="assets/hlabels-core.js"></script><script src="assets/editor.js"></script>
+</body>
+</html>

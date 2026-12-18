@@ -1,0 +1,16 @@
+{
+  "name": "hamdel-labels-tests",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Tests for the Hamdel Labels browser extension and website",
+  "license": "MIT",
+  "scripts": {
+    "test:core": "node --test tests/core.test.js",
+    "test:web": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.1",
+    "@playwright/test": "1.49.1",
+    "axe-core": "4.10.2"
+  }
+}

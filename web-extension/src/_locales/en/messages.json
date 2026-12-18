@@ -1,0 +1,5 @@
+{
+  "extName": { "message": "Hamdel Labels" },
+  "extDescription": { "message": "Give names to unlabeled buttons and controls on websites, and share them as .hlabels files. By Team Hamdel." },
+  "cmdLabel": { "message": "Label the focused element" }
+}

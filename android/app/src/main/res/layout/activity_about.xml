@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <com.google.android.material.card.MaterialCardView android:id="@+id/about_card"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_margin="16dp"
+        app:cardCornerRadius="20dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="20dp" android:gravity="center_horizontal">
+            <ImageView android:layout_width="120dp" android:layout_height="96dp" android:src="@drawable/illustration"
+                android:contentDescription="@string/illustration_desc" />
+            <TextView android:id="@+id/about_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:paddingTop="8dp" android:text="@string/app_name" android:textAppearance="?attr/textAppearanceHeadlineMedium" />
+            <TextView android:id="@+id/about_version" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textAppearance="?attr/textAppearanceBodyLarge" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp"
+                android:text="@string/about_text" android:textAppearance="?attr/textAppearanceBodyLarge" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="16dp"
+                android:gravity="center" android:text="@string/made_by" android:textAppearance="?attr/textAppearanceTitleLarge" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btn_copy_link" style="@style/Hamdel.Button.Tonal"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                android:text="@string/copy_link" app:icon="@drawable/ic_copy" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btn_open_tg"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:minHeight="64dp" android:text="@string/open_tg" app:icon="@drawable/ic_send" />
+            <TextView android:id="@+id/project_heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="20dp"
+                android:gravity="center" android:text="@string/project_heading" android:textAppearance="?attr/textAppearanceTitleLarge" />
+            <TextView android:id="@+id/project_url" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center" android:textDirection="ltr" android:textAppearance="?attr/textAppearanceBodyMedium" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btn_open_project"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:minHeight="64dp" android:text="@string/project_open" app:icon="@drawable/ic_info" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btn_copy_project" style="@style/Hamdel.Button.Tonal"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:text="@string/project_copy" app:icon="@drawable/ic_copy" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="16dp"
+                android:gravity="center" android:text="@string/license_text" android:textAppearance="?attr/textAppearanceBodyMedium" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+</ScrollView>

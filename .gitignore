@@ -1,0 +1,22 @@
+# Build output
+dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+nvda-addon/dist/
+web-extension/build/
+web-extension/dist/
+web-extension/src/lib/
+node_modules/
+test-results/
+playwright-report/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Keys and secrets never go in the repository
+*.jks
+*.keystore
+keystore.properties
+*.idsig
+android/.kotlin/

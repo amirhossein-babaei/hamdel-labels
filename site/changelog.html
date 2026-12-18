@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تغییرات نسخه‌ها — Hamdel Labels</title>
+<meta name="title-fa" content="تغییرات نسخه‌ها — Hamdel Labels">
+<meta name="title-en" content="Changelog — Hamdel Labels">
+<meta name="description" content="Hamdel Labels: نام دادن به دکمه‌های بی‌نام در اندروید، ویندوز و وب. Name unlabeled buttons on Android, Windows and the web.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main"><span class="t" lang="fa">رفتن به محتوای اصلی</span><span class="t" lang="en">Skip to main content</span></a>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="index.html"><svg aria-hidden="true" focusable="false" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#0B6E4F"/><rect x="14" y="44" width="70" height="52" rx="12" fill="#fff" opacity=".27"/><path d="M40 56l22 14-22 14z" fill="#fff"/><path d="M74 14h36l8 8v22l-8 8H74l-14-19z" fill="#F4A259"/><circle cx="76" cy="33" r="5" fill="#fff"/></svg><span>Hamdel Labels</span></a>
+    <nav class="main" data-fa-label="منوی اصلی" data-en-label="Main menu" aria-label="منوی اصلی"><ul><li><a href="index.html"><span class="t" lang="fa">خانه</span><span class="t" lang="en">Home</span></a></li><li><a href="editor.html"><span class="t" lang="fa">ویرایشگر بسته</span><span class="t" lang="en">Pack editor</span></a></li><li><a href="packs.html"><span class="t" lang="fa">کتابخانه‌ی بسته‌ها</span><span class="t" lang="en">Pack library</span></a></li><li><a href="changelog.html" aria-current="page"><span class="t" lang="fa">تغییرات نسخه‌ها</span><span class="t" lang="en">Changelog</span></a></li><li><a href="about.html"><span class="t" lang="fa">درباره</span><span class="t" lang="en">About</span></a></li></ul></nav>
+    <button type="button" class="lang-btn" data-action="lang" lang="en"><span class="t" lang="fa">English</span><span class="t" lang="en">فارسی</span></button>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+<div class="wrap">
+<div id="status" class="status" role="status" aria-live="polite"></div>
+<h1><span class="t" lang="fa">تغییرات نسخه‌ها</span><span class="t" lang="en">Changelog</span></h1>
+<p><span class="t" lang="fa">این صفحه از فایل releases.json ساخته می‌شود.</span><span class="t" lang="en">This page is generated from releases.json.</span></p>
+<article class="release" aria-labelledby="v0.1.1">
+  <h2 id="v0.1.1"><span class="t" lang="fa">نسخه‌ی ۰.۱.۱</span><span class="t" lang="en">Version 0.1.1</span></h2>
+  <p class="note"><span class="t" lang="fa">تاریخ انتشار: ۲۰۲۶-۱۲-۱۸</span><span class="t" lang="en">Released: 2026-12-18</span></p>
+  <ul class="t" lang="fa"><li>رفع اشکال مهم اندروید: نام‌گذاری با دکمه‌ی دسترس‌پذیری گاهی خودِ دکمه‌ی دسترس‌پذیری (نوار سیستم) را نام‌گذاری می‌کرد، نه دکمه‌ی برنامه را. حالا همیشه آخرین کنترلی که در خود برنامه روی آن بودید نام‌گذاری می‌شود؛ نوار سیستم، دکمه‌ی دسترس‌پذیری، صفحه‌کلید، صفحه‌خوان و خود Hamdel Labels هیچ‌وقت هدف نیستند.</li><li>برچسب‌های اشتباهِ ذخیره‌شده روی نوار سیستم و برچسب‌هایی که مشخصات کافی ندارند پاک نمی‌شوند، ولی خاموش می‌شوند و در «برچسب‌های من» با «نیاز به بررسی» نشان داده می‌شوند.</li><li>برچسب‌ها فقط در همان برنامه و فقط با مشخصات کافی پیدا می‌شوند؛ هرگز فقط با نوع کنترل یا با مشخصات خالی. متن کنارِ کنترل هم برای جدا کردن دکمه‌های شبیه به هم ذخیره می‌شود.</li><li>پنجره‌ی نام‌گذاری پیش از ذخیره، با صدا و روی صفحه می‌گوید کدام برنامه و کدام کنترل را دارید نام می‌دهید.</li><li>خواندن برچسب هنگام رفتن روی کنترل درست شد: به‌طور پیش‌فرض با صدای خود برنامه، کمی بعد از صفحه‌خوان، روی صدای دسترس‌پذیری؛ با زبان فارسی اگر صدای فارسی نصب باشد. مکث قابل تنظیم، لرزش دوتایی متمایز و زیرنویس روی صفحه؛ تکرار نشدن یک برچسب در کمتر از یک ثانیه.</li><li>به‌روزرسانی درون برنامه از صفحه‌ی پروژه در GitHub: بررسی خودکار (قابل خاموش کردن) و دکمه‌ی «بررسی به‌روزرسانی»، دانلود درون برنامه با درصد، مگابایت، زمان باقی‌مانده و اعلام صوتی هر ده درصد، لغو و ادامه پس از قطع اینترنت. پیش از نصب، کد SHA-256، نام بسته، امضای برنامه و شماره‌ی نسخه بررسی می‌شود.</li><li>پیوند صفحه‌ی پروژه (کد آزاد) با دکمه‌های «باز کردن صفحه‌ی پروژه» و «کپی پیوند پروژه» در بخش درباره‌ی اندروید، NVDA، افزونه‌ی مرورگر و وب‌سایت.</li></ul><ul class="t" lang="en"><li>Important Android fix: labeling with the accessibility button could name the accessibility button itself (system bar) instead of the app&#x27;s button. Now the last control you were on inside the app is always the one named; the system bar, the accessibility button, the keyboard, screen readers and Hamdel Labels itself are never targets.</li><li>Wrong labels saved on the system bar, and labels with too little to identify a control, are not deleted but switched off and shown in My labels as needing review.</li><li>Labels only match in the same app and only with enough identifiers; never by control type alone or with an empty match. Nearby text is stored too, to tell look-alike buttons apart.</li><li>Before saving, the naming dialog says and shows which app and which control you are naming.</li><li>Labels are now spoken when you move to the control: by default with the app&#x27;s own voice just after the screen reader, on the accessibility audio stream, in Persian when a Persian voice is installed. Adjustable pause, a distinct double vibration and on-screen captions; the same label is not repeated within one second.</li><li>In-app updates from the project&#x27;s GitHub page: automatic check (can be turned off) and a Check for updates button, in-app download with percent, megabytes, time left and a spoken update every 10%, cancel, and resume after a network drop. Before installing, the SHA-256, package name, signing certificate and version number are checked.</li><li>Project page link (open source) with Open the project page and Copy project link buttons in the About section of Android, NVDA, the browser extension and the website.</li></ul>
+</article><article class="release" aria-labelledby="v0.1.0">
+  <h2 id="v0.1.0"><span class="t" lang="fa">نسخه‌ی ۰.۱.۰</span><span class="t" lang="en">Version 0.1.0</span></h2>
+  <p class="note"><span class="t" lang="fa">تاریخ انتشار: ۲۰۲۶-۱۲-۱۸</span><span class="t" lang="en">Released: 2026-12-18</span></p>
+  <ul class="t" lang="fa"><li>نخستین نسخه.</li><li>اندروید: سرویس دسترس‌پذیری برای نام دادن به دکمه‌های بی‌نام، با دکمه‌ی دسترس‌پذیری، کاشی تنظیمات سریع و اعلان.</li><li>ویندوز: افزونه‌ی NVDA با کلید NVDA+Shift+L.</li><li>وب: افزونه‌ی Chrome، Edge و Firefox با کلید Alt+Shift+L.</li><li>قالب مشترک فایل .hlabels با وارد کردن، ادغام و خروجی.</li><li>وب‌سایت با ویرایشگر آنلاین بسته‌ها و کتابخانه‌ی نمونه.</li></ul><ul class="t" lang="en"><li>First release.</li><li>Android: accessibility service to name unlabeled buttons, with the accessibility button, a quick settings tile and a notification.</li><li>Windows: NVDA add-on with NVDA+Shift+L.</li><li>Web: extension for Chrome, Edge and Firefox with Alt+Shift+L.</li><li>Shared <bdi dir="ltr">.hlabels</bdi> file format with import, merge and export.</li><li>Website with an online pack editor and a sample library.</li></ul>
+</article>
+</div>
+</main>
+<footer class="site">
+  <div class="wrap">
+    <p><span class="t" lang="fa">ساخته‌شده توسط تیم همدل</span><span class="t" lang="en">Made by Team Hamdel</span> · <a href="about.html"><span class="t" lang="fa">درباره</span><span class="t" lang="en">About</span></a></p>
+    <p><span class="t" lang="fa">نرم‌افزار آزاد (MIT و GPL برای افزونه‌ی NVDA)</span><span class="t" lang="en">Free software (MIT, GPL for the NVDA add-on)</span></p>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+
+</body>
+</html>

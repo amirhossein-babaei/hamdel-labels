@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Internet is used ONLY to check for and download updates of this app from its GitHub releases. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <!-- Only to show app names (instead of package names) in "My labels". -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="tg" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".ui.HamdelApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:localeConfig="@xml/locales_config"
+        android:usesCleartextTraffic="false"
+        android:theme="@style/Theme.Hamdel">
+
+        <activity android:name=".ui.MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".ui.LabelsActivity" android:label="@string/my_labels" android:parentActivityName=".ui.MainActivity" />
+        <activity android:name=".ui.ImportActivity" android:label="@string/import_labels" android:exported="true"
+            android:parentActivityName=".ui.MainActivity" android:launchMode="singleTop">
+            <!-- "Open with" for .hlabels files -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/x-hamdel-labels" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.hlabels" />
+                <data android:pathPattern=".*\\..*\\.hlabels" />
+            </intent-filter>
+            <!-- Share sheet ("Send to Hamdel Labels") -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/x-hamdel-labels" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".ui.ExportActivity" android:label="@string/export" android:parentActivityName=".ui.MainActivity" />
+        <activity android:name=".ui.SettingsActivity" android:label="@string/settings" android:parentActivityName=".ui.MainActivity" />
+        <activity android:name=".ui.AboutActivity" android:label="@string/about" android:parentActivityName=".ui.MainActivity" />
+        <activity android:name=".ui.DisclosureActivity" android:label="@string/privacy" android:parentActivityName=".ui.MainActivity" />
+        <activity android:name=".ui.LabelDialogActivity" android:label="@string/dialog_title"
+            android:theme="@style/Theme.Hamdel.Dialog" android:excludeFromRecents="true"
+            android:taskAffinity="org.hamdel.labels.dialog" android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <service android:name=".service.LabelService" android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/label_service" />
+        </service>
+
+        <service android:name=".service.LabelTileService" android:exported="true"
+            android:icon="@drawable/ic_label" android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <receiver android:name=".service.LabelActionReceiver" android:exported="false" />
+
+        <activity android:name=".update.UpdateActivity" android:label="@string/upd_screen" android:parentActivityName=".ui.SettingsActivity"
+            android:launchMode="singleTop" />
+        <service android:name=".update.UpdateService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
+
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
+
+        <service android:name="androidx.appcompat.app.AppLocalesMetadataHolderService" android:enabled="false" android:exported="false">
+            <meta-data android:name="autoStoreLocales" android:value="true" />
+        </service>
+    </application>
+</manifest>
