@@ -438,6 +438,8 @@ def build():
     write("demo.html", html_demo)
 
     # assets
+    with open(os.path.join(SITE, "CNAME"), "w") as fh:
+        fh.write("hamdel-labels.cc.cd\n")
     shutil.copy(os.path.join(ROOT, "shared", "js", "hlabels-core.js"), os.path.join(SITE, "assets", "hlabels-core.js"))
     shutil.copy(os.path.join(ROOT, "web-extension", "src", "icons", "icon.svg"), os.path.join(SITE, "assets", "icon.svg"))
     open(os.path.join(SITE, ".nojekyll"), "w").close()

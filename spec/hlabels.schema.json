@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://hamdel-labels.github.io/spec/hlabels.schema.json",
+  "$id": "https://hamdel-labels.cc.cd/spec/hlabels.schema.json",
   "title": "Hamdel Labels pack (.hlabels)",
   "description": "A pack of user-made names for unlabeled controls in apps and websites.",
   "type": "object",

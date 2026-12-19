@@ -4,6 +4,8 @@
 
 ## فارسی
 
+وب‌سایت پروژه: https://hamdel-labels.cc.cd
+
 Hamdel Labels به کاربران نابینا و کم‌بینا، و هر کسی که از صفحه‌خوان استفاده می‌کند، کمک می‌کند به دکمه‌ها و کنترل‌های بی‌نام در برنامه‌ها و وب‌سایت‌ها نام بدهد و این نام‌ها را به صورت فایل با دیگران هم‌رسانی کند.
 
 ### بخش‌ها
@@ -58,6 +60,8 @@ Hamdel Labels به کاربران نابینا و کم‌بینا، و هر کس
 ---
 
 ## English
+
+Project website: https://hamdel-labels.cc.cd
 
 Hamdel Labels helps blind and low-vision people, and anyone who uses a screen reader, give names to unlabeled buttons and controls in apps and websites, and share those names as files.
 
