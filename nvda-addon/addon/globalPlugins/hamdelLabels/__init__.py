@@ -21,7 +21,21 @@ try:
 except Exception:
 	pass
 
-ADDON_VERSION = "0.1.0"
+def _read_addon_version():
+	"""Version comes from manifest.ini so the About dialog always matches the installed add-on."""
+	import re
+	try:
+		here = os.path.dirname(os.path.abspath(__file__))
+		with open(os.path.join(here, "..", "..", "manifest.ini"), encoding="utf-8") as fh:
+			m = re.search(r"^version\s*=\s*(\S+)", fh.read(), re.M)
+		if m:
+			return m.group(1)
+	except Exception:
+		pass
+	return "0.1.2"
+
+
+ADDON_VERSION = _read_addon_version()
 CONF_SECTION = "hamdelLabels"
 CONF_SPEC = {
 	"enabled": "boolean(default=True)",

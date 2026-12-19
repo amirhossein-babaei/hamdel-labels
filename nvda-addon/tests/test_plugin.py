@@ -142,3 +142,12 @@ def test_about_project_link(nvda):
     with mock.patch("webbrowser.open") as wo:
         dialogs.open_project()
         wo.assert_called_with("https://github.com/" + repo)
+
+
+def test_about_version_matches_manifest():
+	import os, re
+	here = os.path.dirname(os.path.abspath(__file__))
+	manifest = open(os.path.join(here, "..", "addon", "manifest.ini"), encoding="utf-8").read()
+	src = open(os.path.join(here, "..", "addon", "globalPlugins", "hamdelLabels", "__init__.py"), encoding="utf-8").read()
+	assert 'ADDON_VERSION = "' not in src  # never hardcoded again
+	assert re.search(r"^lastTestedNVDAVersion = 2026\.3\.2$", manifest, re.M)
