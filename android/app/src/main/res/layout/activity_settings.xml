@@ -7,9 +7,11 @@
             android:text="@string/h_speech" android:textAppearance="?attr/textAppearanceTitleLarge" />
         <RadioGroup android:id="@+id/speech_group" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:contentDescription="@string/h_speech">
-            <RadioButton android:id="@+id/speech_announce" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/speech_announce" />
+            <RadioButton android:id="@+id/speech_talkback" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/speech_talkback" />
             <RadioButton android:id="@+id/speech_tts" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/speech_tts" />
         </RadioGroup>
+        <TextView android:id="@+id/speech_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="4dp"
+            android:text="@string/speech_help" android:textAppearance="?attr/textAppearanceBodyMedium" />
         <TextView android:id="@+id/h_delay" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="12dp"
             android:text="@string/h_delay" android:textAppearance="?attr/textAppearanceTitleMedium" />
         <RadioGroup android:id="@+id/delay_group" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -50,5 +52,9 @@
         <com.google.android.material.button.MaterialButton android:id="@+id/btn_check_updates"
             android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
             android:minHeight="64dp" android:text="@string/check_updates" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btn_app_changes"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:minHeight="64dp" android:text="@string/app_changes" />
     </LinearLayout>
 </ScrollView>

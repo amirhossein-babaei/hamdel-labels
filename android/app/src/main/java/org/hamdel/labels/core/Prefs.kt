@@ -8,12 +8,18 @@ class Prefs(context: Context) {
     private val sp: SharedPreferences = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     /**
-     * "tts" (default) = speak with the app's own voice, just after the screen reader;
-     * "announce" = ask the screen reader to speak it (TalkBack often ignores this from a service).
+     * "talkback" (default since 0.1.2) = the screen reader itself reads the label: a transparent
+     * accessibility overlay carrying the label sits exactly over the unlabeled control (falls back
+     * to an announcement read by the screen reader when no overlay can be placed);
+     * "tts" = the app's own voice, just after the screen reader (optional, off by default).
+     * The old value "announce" (0.1.0) is treated as "talkback".
      */
     var speechMode: String
-        get() = sp.getString("speech_mode", SPEECH_TTS) ?: SPEECH_TTS
+        get() = when (val v = sp.getString("speech_mode", SPEECH_TALKBACK)) { SPEECH_TTS -> SPEECH_TTS; else -> SPEECH_TALKBACK }
         set(v) = sp.edit().putString("speech_mode", v).apply()
+
+    /** True when the app's own voice is used instead of the screen reader. */
+    val appVoice: Boolean get() = speechMode == SPEECH_TTS
 
     /** Wait this long after focus before speaking, so the screen reader's own words come first. */
     var speechDelayMs: Int
@@ -61,7 +67,36 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("notification_action", false)
         set(v) = sp.edit().putBoolean("notification_action", v).apply()
 
+    /** versionCode whose "What's new" screen the user has closed with "Got it" (0 = never). */
+    var notesSeenVersion: Long
+        get() = sp.getLong("notes_seen_version", 0L)
+        set(v) = sp.edit().putLong("notes_seen_version", v).apply()
+
+    /** An update the user put off with "Later": its versionCode and when. */
+    var snoozedVersion: Long
+        get() = sp.getLong("snoozed_version", 0L)
+        set(v) = sp.edit().putLong("snoozed_version", v).apply()
+
+    var snoozedAt: Long
+        get() = sp.getLong("snoozed_at", 0L)
+        set(v) = sp.edit().putLong("snoozed_at", v).apply()
+
+    /**
+     * One-time settings migrations, run when the app process starts. Each step runs once, in order.
+     * 0.1.2: everyone (also 0.1.1 users who had the app's own voice) moves to "the screen reader reads the label".
+     */
+    fun migrate() {
+        val done = sp.getInt("settings_version", 0)
+        if (done >= SETTINGS_VERSION) return
+        val e = sp.edit()
+        if (done < 102) e.putString("speech_mode", SPEECH_TALKBACK)
+        e.putInt("settings_version", SETTINGS_VERSION).commit()
+    }
+
     companion object {
+        const val SETTINGS_VERSION = 102
+        const val SPEECH_TALKBACK = "talkback"
+        /** 0.1.0 value, read as [SPEECH_TALKBACK]. */
         const val SPEECH_ANNOUNCE = "announce"
         const val SPEECH_TTS = "tts"
         const val DEFAULT_DELAY_MS = 450

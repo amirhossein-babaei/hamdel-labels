@@ -61,12 +61,16 @@ jobs:
         with:
           # Persian notes first; the app's update dialog shows this text.
           body_path: dist/release-notes.md
+          # Versioned names, plus fixed names for the permanent ".../releases/latest/download/<name>" links
+          # (the list is also written to dist/RELEASE_ASSETS.txt).
           files: |
-            dist/*.apk
-            dist/*.apk.sha256
-            dist/*.nvda-addon
-            dist/*-chrome-*.zip
-            dist/*-firefox-*.zip
+            dist/HamdelLabels-*.apk
+            dist/HamdelLabels-*.apk.sha256
+            dist/hamdelLabels-*.nvda-addon
+            dist/hamdel-labels-web-*.zip
+            dist/HamdelLabels.apk
+            dist/HamdelLabels.apk.sha256
+            dist/hamdelLabels.nvda-addon
             site/downloads/SHA256SUMS.txt
       - name: Clean up key
         if: always()

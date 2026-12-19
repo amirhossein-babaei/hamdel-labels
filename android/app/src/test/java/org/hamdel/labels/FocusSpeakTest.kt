@@ -52,6 +52,8 @@ class FocusSpeakTest {
     @Before fun clean() {
         ctx.filesDir.listFiles()?.filter { it.name.startsWith("my-labels") }?.forEach { it.delete() }
         ctx.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().commit()
+        // These tests cover the app's own voice (optional since 0.1.2); OverlayTest covers the screen reader mode.
+        Prefs(ctx).migrate(); Prefs(ctx).speechMode = Prefs.SPEECH_TTS
         LabelStore.resetForTests()
         LabelStore.get(ctx).update { it.upsert("android", app, Label(waitBtn.toMatch(), "انتظار")) }
     }

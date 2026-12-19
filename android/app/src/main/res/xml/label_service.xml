@@ -2,12 +2,14 @@
 <!--
   typeViewAccessibilityFocused: the screen reader moved onto a control (speak its label).
   typeViewFocused: keyboard / switch-access focus.
+  Window, content and scroll events (0.1.2): keep the label overlays over their controls while the screen
+  changes or scrolls. typeTouchExplorationGestureStart: tells exploring by touch apart from swiping.
   flagIncludeNotImportantViews is deliberately NOT set: it changes the window tree, so the position
   (indexPath) of every label saved by 0.1.0 would shift and those labels would stop matching.
   The screen reader only ever focuses "important" views, which are all visible without it.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeViewAccessibilityFocused|typeViewFocused"
+    android:accessibilityEventTypes="typeViewAccessibilityFocused|typeViewFocused|typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled|typeWindowsChanged|typeTouchExplorationGestureStart"
     android:accessibilityFeedbackType="feedbackSpoken|feedbackHaptic"
     android:accessibilityFlags="flagReportViewIds|flagRequestAccessibilityButton|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"

@@ -3,7 +3,7 @@
   "name": "__MSG_extName__",
   "short_name": "Hamdel Labels",
   "description": "__MSG_extDescription__",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1PyPaZPxW72Eio8YS4y2j3QN2hJe0CmOxr29ZIeTDWJRfTbJI16cSUOCtOiPyDjcGamWpsJecvxCkF8nTTAn6/zTU/5Jc6sjCx6dkOK62n8uDmkrtBI4f0ctOPWN+In38ftVe1ILKXnmzcuAdxmnPHozEAT8syzEF0WIbDCuQTdYiqiywrvl6C762kUB1IPvv8LhPjhdvbVNYbXozfr3hVwNJ1HUQsNeRTcilQjSQ6WkenQyMUCUtxE5tAtUdgQoe27dDpTW/RsIIg9w6p/KOiYUn6MF+C3oF+Wkw58lrLl1h7AKNI8zdjz/ocxB2LptnypWHFWdqGGTRC9tMIseLwIDAQAB",
   "default_locale": "en",
   "author": "Team Hamdel",

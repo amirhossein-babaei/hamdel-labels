@@ -103,6 +103,15 @@ class UiTest {
             org.hamdel.labels.update.UpdateActivity::class.java)) {
             ActivityScenario.launch(cls).onActivity { assertAccessible(it) }
         }
+        // "What's new" with the notes bundled in the app (no network in tests)
+        org.hamdel.labels.update.ReleaseNotes.fetcher = { null }
+        org.hamdel.labels.ui.WhatsNewActivity.runner = { it.run() }
+        try {
+            ActivityScenario.launch<org.hamdel.labels.ui.WhatsNewActivity>(org.hamdel.labels.ui.WhatsNewActivity.intent(ctx, true)).onActivity { assertAccessible(it) }
+        } finally {
+            org.hamdel.labels.update.ReleaseNotes.fetcher = { v -> org.hamdel.labels.update.ReleaseNotes.fetch(v) }
+            org.hamdel.labels.ui.WhatsNewActivity.runner = { Thread(it).start() }
+        }
     }
 
     @Test fun labelDialogSavesLabel() {

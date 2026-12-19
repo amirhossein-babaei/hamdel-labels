@@ -8,7 +8,7 @@ Hamdel Labels به کاربران نابینا و کم‌بینا، و هر کس
 
 ### بخش‌ها
 
-- **اندروید** (پوشه‌ی `android`): برنامه با یک سرویس دسترس‌پذیری. روی دکمه‌ی بی‌نام بروید و با دکمه‌ی دسترس‌پذیری، کاشی «نام‌گذاری این» در تنظیمات سریع یا اعلان، برایش نام بگذارید.
+- **اندروید** (پوشه‌ی `android`): برنامه با یک سرویس دسترس‌پذیری. روی دکمه‌ی بی‌نام بروید و با دکمه‌ی دسترس‌پذیری، کاشی «نام‌گذاری این» در تنظیمات سریع یا اعلان، برایش نام بگذارید. از نسخه‌ی ۰.۱.۲ نام را خود TalkBack می‌خواند (یک لایه‌ی نامرئی با همان نام روی دکمه قرار می‌گیرد).
 - **ویندوز** (پوشه‌ی `nvda-addon`): افزونه‌ی NVDA با کلید NVDA+Shift+L.
 - **وب** (پوشه‌ی `web-extension`): افزونه‌ی Chrome، Edge و Firefox با کلید Alt+Shift+L.
 - **وب‌سایت** (پوشه‌ی `site`): معرفی، دانلود، تغییرات نسخه‌ها، ویرایشگر آنلاین بسته و کتابخانه‌ی نمونه‌ها.
@@ -20,6 +20,21 @@ Hamdel Labels به کاربران نابینا و کم‌بینا، و هر کس
 هیچ‌کدام از بخش‌ها برچسب یا اطلاعات شما را به اینترنت نمی‌فرستند. برنامه‌ی اندروید فقط برای بررسی و دانلود نسخه‌ی تازه‌ی خودش از GitHub به اینترنت وصل می‌شود.
 
 صفحه‌ی پروژه: https://github.com/amirhossein-babaei/hamdel-labels (نام مخزن فقط در `project.json` تعیین می‌شود).
+
+### دانلود آخرین نسخه (پیوندهای همیشگی)
+
+- اندروید: https://github.com/amirhossein-babaei/hamdel-labels/releases/latest/download/HamdelLabels.apk (کد بررسی: https://github.com/amirhossein-babaei/hamdel-labels/releases/latest/download/HamdelLabels.apk.sha256)
+- افزونه‌ی NVDA: https://github.com/amirhossein-babaei/hamdel-labels/releases/latest/download/hamdelLabels.nvda-addon
+- Chrome و Edge: https://github.com/amirhossein-babaei/hamdel-labels/releases/latest/download/hamdel-labels-web-chrome.zip
+- Firefox: https://github.com/amirhossein-babaei/hamdel-labels/releases/latest/download/hamdel-labels-web-firefox.zip
+
+### راهنمای کوتاه نصب
+
+- **اندروید ۱۳ و بالاتر، خطای «تنظیم محدودشده»** هنگام روشن کردن سرویس: پیام را ببندید، به **اطلاعات برنامه**ی Hamdel Labels بروید (تنظیمات ← برنامه‌ها، یا لمس و نگه داشتن نماد برنامه)، منوی **گزینه‌های بیشتر** (سه نقطه) را باز کنید، **مجاز کردن تنظیمات محدودشده** را بزنید و تأیید کنید؛ بعد سرویس را در تنظیمات دسترس‌پذیری روشن کنید.
+- **نصب برنامه‌های ناشناس**: اگر اندروید نصب APK را اجازه نداد، «تنظیمات» را بزنید، «اجازه از این منبع» را برای برنامه‌ای که فایل را با آن باز کرده‌اید روشن کنید و برگردید. برای به‌روزرسانی از داخل برنامه هم یک بار همین اجازه برای Hamdel Labels خواسته می‌شود.
+- **افزونه‌ی NVDA**: روی فایل ‎.nvda-addon‎ در ویندوز Enter بزنید (یا NVDA ← ابزارها ← فروشگاه افزونه‌ها ← نصب از منبع خارجی)، تأیید کنید و NVDA را دوباره راه‌اندازی کنید.
+- **Chrome و Edge**: فایل zip را در یک پوشه‌ی ثابت باز کنید، chrome://extensions (یا edge://extensions) را باز کنید، «حالت توسعه‌دهنده» را روشن کنید، «Load unpacked» را بزنید و پوشه را انتخاب کنید.
+- **Firefox**: about:debugging ← This Firefox ← Load Temporary Add-on و فایل zip را انتخاب کنید (تا بستن Firefox فعال می‌ماند).
 
 ### ساختن
 
@@ -48,7 +63,7 @@ Hamdel Labels helps blind and low-vision people, and anyone who uses a screen re
 
 ### Parts
 
-- **Android** (`android`): app with an accessibility service. Move to an unlabeled button and name it with the accessibility button, the "Label this" quick settings tile, or the notification.
+- **Android** (`android`): app with an accessibility service. Move to an unlabeled button and name it with the accessibility button, the "Label this" quick settings tile, or the notification. Since 0.1.2 TalkBack itself reads the name (an invisible layer with that name is placed over the button).
 - **Windows** (`nvda-addon`): NVDA add-on, NVDA+Shift+L.
 - **Web** (`web-extension`): extension for Chrome, Edge and Firefox, Alt+Shift+L.
 - **Website** (`site`): landing page, downloads, changelog, online pack editor and sample library (static, GitHub Pages ready).
@@ -60,6 +75,21 @@ Hamdel Labels helps blind and low-vision people, and anyone who uses a screen re
 Nothing about your labels is sent to the internet. The Android app connects only to check for and download its own updates from GitHub Releases (APK + .sha256; package name, signing certificate and version are verified before installing).
 
 Project page: https://github.com/amirhossein-babaei/hamdel-labels (the repository is set only in `project.json`).
+
+### Download the latest version (permanent links)
+
+- Android: https://github.com/amirhossein-babaei/hamdel-labels/releases/latest/download/HamdelLabels.apk (checksum: https://github.com/amirhossein-babaei/hamdel-labels/releases/latest/download/HamdelLabels.apk.sha256)
+- NVDA add-on: https://github.com/amirhossein-babaei/hamdel-labels/releases/latest/download/hamdelLabels.nvda-addon
+- Chrome and Edge: https://github.com/amirhossein-babaei/hamdel-labels/releases/latest/download/hamdel-labels-web-chrome.zip
+- Firefox: https://github.com/amirhossein-babaei/hamdel-labels/releases/latest/download/hamdel-labels-web-firefox.zip
+
+### Short install help
+
+- **Android 13+, "Restricted setting" when turning on the service**: close the message, open **App info** for Hamdel Labels (Settings → Apps, or touch and hold the app icon), open **More options** (three dots), choose **Allow restricted settings** and confirm; then turn the service on in Accessibility settings.
+- **Install unknown apps**: if Android blocks the APK, tap Settings, turn on "Allow from this source" for the app you opened the file with, and go back. In-app updates ask for the same permission once for Hamdel Labels.
+- **NVDA add-on**: press Enter on the .nvda-addon file in Windows (or NVDA → Tools → Add-on store → Install from external source), confirm and restart NVDA.
+- **Chrome and Edge**: extract the zip into a folder you keep, open chrome://extensions (or edge://extensions), turn on Developer mode, choose Load unpacked and pick the folder.
+- **Firefox**: about:debugging → This Firefox → Load Temporary Add-on and pick the zip (active until Firefox closes).
 
 ### Build
 

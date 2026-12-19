@@ -152,6 +152,13 @@ class UpdateTest {
                     {"name":"HamdelLabels-0.1.2.apk","size":${apkBytes.size},"browser_download_url":"$base/dl/redirect"},
                     {"name":"HamdelLabels-0.1.2.apk.sha256","size":90,"browser_download_url":"$base/dl/sha"}]}""".toByteArray())
                 path == "/repos/team/none/releases/latest" -> ex.send(404, "{}".toByteArray())
+                // 0.1.2+ releases: fixed "latest" names only (the versioned ones are tested above)
+                path == "/repos/team/fixed/releases/latest" -> ex.send(200, """{"tag_name":"v0.1.3","body":"## x","assets":[
+                    {"name":"hamdelLabels.nvda-addon","size":10,"browser_download_url":"$base/dl/x"},
+                    {"name":"HamdelLabels.apk","size":${apkBytes.size},"browser_download_url":"$base/dl/apk"},
+                    {"name":"HamdelLabels.apk.sha256","size":90,"browser_download_url":"$base/dl/sha"}]}""".toByteArray())
+                path == "/repos/team/app/releases/tags/v0.1.2" -> ex.send(200, """{"tag_name":"v0.1.2","body":"## تازه‌ها\n\n- یک"}""".toByteArray())
+                path == "/repos/team/app/releases/tags/v9.9.9" -> ex.send(404, "{}".toByteArray())
                 path == "/dl/redirect" -> ex.send(302, ByteArray(0), mapOf("Location" to "/dl/apk"))
                 path == "/dl/apk" -> ex.send(200, apkBytes)
                 path == "/dl/sha" -> ex.send(200, "${Checksums.sha256(apkBytes)}  HamdelLabels-0.1.2.apk\n".toByteArray())
@@ -192,6 +199,34 @@ class UpdateTest {
         })
         assertEquals(apkBytes.size.toLong(), seen.last())
         assertNull(ApkCheck.verify(dest, info.sha256, apksigReader, ownCerts, 101))
+    }
+
+    @Test fun fixedLatestAssetNamesAreAccepted() {
+        val info = UpdateChecker(base, "team/fixed").check(102)!!
+        assertEquals("HamdelLabels.apk", info.apkName)
+        assertEquals(103L, info.versionCode)
+        assertEquals(Checksums.sha256(apkBytes), info.sha256)
+    }
+
+    @Test fun bothNamesInOneReleasePreferTheVersionedPair() {
+        val json = """{"tag_name":"v0.1.2","assets":[
+            {"name":"HamdelLabels.apk","size":5,"browser_download_url":"https://x/fixed"},
+            {"name":"HamdelLabels.apk.sha256","size":5,"browser_download_url":"https://x/fixed.sha"},
+            {"name":"HamdelLabels-0.1.2.apk","size":5,"browser_download_url":"https://x/v"},
+            {"name":"HamdelLabels-0.1.2.apk.sha256","size":5,"browser_download_url":"https://x/v.sha"}]}"""
+        val (i, sha) = UpdateChecker("https://x", "a/b").parse(json)
+        assertEquals("HamdelLabels-0.1.2.apk", i.apkName); assertEquals("https://x/v.sha", sha)
+        // An APK without its own checksum file is never used.
+        val half = """{"tag_name":"v0.1.2","assets":[
+            {"name":"HamdelLabels.apk","size":5,"browser_download_url":"https://x/fixed"},
+            {"name":"HamdelLabels-0.1.2.apk.sha256","size":5,"browser_download_url":"https://x/v.sha"}]}"""
+        try { UpdateChecker("https://x", "a/b").parse(half); fail() } catch (e: UpdateException) { assertEquals(UpdateException.Kind.BAD_RELEASE, e.kind) }
+    }
+
+    @Test fun releaseNotesOfTheInstalledVersionComeFromItsTag() {
+        assertEquals("## تازه‌ها\n\n- یک", org.hamdel.labels.update.ReleaseNotes.fetch("0.1.2", base, "team/app"))
+        assertNull(org.hamdel.labels.update.ReleaseNotes.fetch("9.9.9", base, "team/app"))
+        assertNull(org.hamdel.labels.update.ReleaseNotes.fetch("0.1.2", "http://127.0.0.1:1", "team/app"))
     }
 
     @Test fun noReleaseYetIsReported() {

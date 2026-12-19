@@ -75,6 +75,25 @@ android {
     packaging { resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/AL2.0", "META-INF/LGPL2.1") }
 }
 
+// Release notes of this version, bundled in the APK for the "What's new" screen when GitHub cannot be reached.
+// Single source: docs/release-notes/<version>.md at the repository root (also the GitHub release text).
+val notesOut = layout.buildDirectory.dir("generated/release-notes-assets").get().asFile
+val copyReleaseNotes = tasks.register<Copy>("copyReleaseNotes") {
+    from(rootProject.file("../docs/release-notes")) { include("$appVersionName.md") }
+    into(File(notesOut, "release-notes"))
+}
+android.sourceSets.getByName("main").assets.srcDir(notesOut)
+tasks.named("preBuild") { dependsOn(copyReleaseNotes) }
+
+// Robolectric normally downloads its Android jars. On machines without direct internet, put them in a folder
+// and set ROBOLECTRIC_DEPS=/that/folder (Robolectric then runs offline).
+tasks.withType<Test>().configureEach {
+    System.getenv("ROBOLECTRIC_DEPS")?.let { dir ->
+        systemProperty("robolectric.offline", "true")
+        systemProperty("robolectric.dependency.dir", dir)
+    }
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")

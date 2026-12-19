@@ -70,8 +70,8 @@
     <string name="save_file">Save as a file</string>
     <string name="saved_file">File saved.</string>
     <string name="h_speech">Speaking labels</string>
-    <string name="speech_announce">Through the screen reader (TalkBack sometimes ignores this)</string>
-    <string name="speech_tts">With the app\'s own voice, just after the screen reader (recommended)</string>
+    <string name="speech_talkback">By TalkBack itself, in the screen reader\'s voice (recommended)</string>
+    <string name="speech_tts">With the app\'s own voice, just after the screen reader</string>
     <string name="speak_hint">Also speak the hint</string>
     <string name="h_feedback">Feedback</string>
     <string name="vibrate">Short vibration when a label is spoken</string>
@@ -91,14 +91,14 @@
     <string name="open_tg">Open in Telegram</string>
     <string name="license_text">Free software under the MIT License.</string>
     <string name="version_x">Version %1$s</string>
-    <string name="service_description">Speaks the names you gave to unlabeled controls when you move to them. It only reads the focused control\'s properties and sends nothing anywhere.</string>
+    <string name="service_description">Lets the screen reader itself read the names you gave to unlabeled controls: an invisible layer with that name is placed over the control. It looks at screen controls only in apps you have labels for and sends nothing anywhere.</string>
     <string name="service_summary">Name unlabeled buttons</string>
     <string name="tile_label">Label this</string>
     <string name="illustration_desc">Illustration of a tag on a button</string>
     <string name="status_icon_desc">Service status</string>
     <string name="privacy">Privacy and permissions</string>
     <string name="disclosure_title">Please read before turning on the service</string>
-    <string name="disclosure_body">Hamdel Labels uses an Android accessibility service to speak the names you gave to unlabeled buttons.\n\nWhat the service reads:\n• Only the control you are on (the focused control): the app\'s package name, the control\'s resource id, type (class), text, description and its position on the screen.\n• This is used only to find a label you made yourself.\n\nWhat the service does not do:\n• It does not store screen content, messages, passwords or what you type.\n• It does not tap or change anything on the screen for you.\n• It sends nothing about your screen or your labels to the internet or anywhere else.\n\nThe internet is used for one thing only: checking for and downloading a new version of this app from its project page on GitHub. Only the app version is asked for; no labels or other data are sent. You can turn off the automatic check in Settings.\n\nYour labels stay only in this app\'s private storage on your phone, unless you create and send a file yourself with Export and share.\n\nOther permissions: vibration (for feedback), notifications (for Label this and the update download progress), and installing apps (only to install a new version of Hamdel Labels itself, after the file is checked).</string>
+    <string name="disclosure_body">Hamdel Labels uses an Android accessibility service to speak the names you gave to unlabeled buttons.\n\nWhat the service reads:\n• Only the control you are on (the focused control): the app\'s package name, the control\'s resource id, type (class), text, description and its position on the screen.\n• In apps you made labels for, the controls on the screen are also looked at to find where a labeled button is, so an invisible layer with your name can sit exactly over it; TalkBack reads that layer.\n• This is used only to find a label you made yourself.\n\nWhat the service does not do:\n• It does not store screen content, messages, passwords or what you type.\n• It does not tap or change anything on the screen by itself. Only when you double-tap one of your names is the button under it pressed.\n• It sends nothing about your screen or your labels to the internet or anywhere else.\n\nThe internet is used for one thing only: checking for and downloading a new version of this app from its project page on GitHub. Only the app version is asked for; no labels or other data are sent. You can turn off the automatic check in Settings.\n\nYour labels stay only in this app\'s private storage on your phone, unless you create and send a file yourself with Export and share.\n\nOther permissions: vibration (for feedback), notifications (for Label this and the update download progress), and installing apps (only to install a new version of Hamdel Labels itself, after the file is checked).</string>
     <string name="disclosure_agree">I understand, open accessibility settings</string>
     <string name="disclosure_later">Not now</string>
     <string name="dialog_blocked">This control belongs to \"%1$s\" (system bar, accessibility button, screen reader or this app) and cannot be named. Move to the unlabeled button in the app first, then use Label this.</string>
@@ -117,7 +117,7 @@
     <string name="review_system">This label was saved on the system bar or the accessibility button, not on the app\'s button, so it was turned off. Delete it and label the right button again.</string>
     <string name="review_weak">This label does not identify one specific control, so it was turned off. Delete it and label the control again.</string>
     <string name="label_count_review">%1$s labels are off and need review (in My labels).</string>
-    <string name="h_delay">Pause before speaking a label</string>
+    <string name="h_delay">Pause before speaking a label (app voice and announcements)</string>
     <string name="delay_short">Short (a quarter second)</string>
     <string name="delay_normal">Normal (half a second)</string>
     <string name="delay_long">Long (about a second)</string>
@@ -159,4 +159,19 @@ What\'s new:
 %3$s</string>
     <string name="upd_update">Update</string>
     <string name="upd_later">Later</string>
+    <string name="speech_help">With the recommended option, an invisible layer carrying your name sits exactly over the unlabeled button and TalkBack itself reads it. A double tap presses the real button. Where no layer fits, TalkBack announces the name.</string>
+    <string name="whats_new_title">What\'s new in this version</string>
+    <string name="whats_new_version">Changes in version %1$s</string>
+    <string name="whats_new_loading">Getting the list of changes…</string>
+    <string name="whats_new_from_github">The list of changes came from the project page on GitHub.</string>
+    <string name="whats_new_from_app">No internet; showing the list of changes that comes with the app.</string>
+    <string name="whats_new_empty">No list of changes was found for this version.</string>
+    <string name="whats_new_got_it">Got it</string>
+    <string name="app_changes">App changes</string>
+    <string name="upd_dialog_intro">Version %1$s is ready. Size: %2$s</string>
+    <string name="upd_changes_heading">Changes in this version</string>
+    <string name="upd_snoozed">OK. I will remind you tomorrow, or sooner if a newer version comes out.</string>
+    <string name="upd_cancelling">Cancelling the download…</string>
+    <string name="upd_progress_desc">Download progress</string>
+    <string name="upd_started">Downloading version %1$s. Progress is announced every ten percent.</string>
 </resources>

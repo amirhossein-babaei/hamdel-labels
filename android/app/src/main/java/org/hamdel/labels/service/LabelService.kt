@@ -19,6 +19,9 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import android.graphics.Rect
+import android.util.DisplayMetrics
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -31,12 +34,15 @@ import org.hamdel.labels.ui.LabelDialogActivity
 import org.hamdel.labels.ui.Ui
 
 /**
- * Watches which control has focus. When a control the user has named gets focus,
- * its name is spoken (and shown as a caption). "Label this" opens a dialog to name
+ * Watches which control has focus. Since 0.1.2 the screen reader itself reads saved labels: a transparent
+ * overlay carrying the label is placed over each labeled control (see Overlay.kt); when the screen reader
+ * lands on the real control, its focus is moved onto the overlay. Where no overlay fits, the label is
+ * announced through the screen reader. The app's own voice is an optional setting (off by default).
+ * "Label this" opens a dialog to name
  * the last control the user was on in a normal app window (captured before the trigger,
  * so the accessibility button, the system UI and the keyboard are never named by mistake).
  */
-class LabelService : AccessibilityService() {
+class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
 
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var store: LabelStore
@@ -48,18 +54,50 @@ class LabelService : AccessibilityService() {
     private var captionView: View? = null
     private var buttonCallback: Any? = null
     private val pendingSpeech = ArrayList<Runnable>()
+    /** Replaceable in tests. */
+    var overlayHost: OverlayHost? = null
+    lateinit var overlays: OverlayManager
+        private set
+    /** Live nodes of the last scan by key: labeled controls and their reading-order neighbours. */
+    internal val liveNodes = HashMap<String, AccessibilityNodeInfo>()
+    private var announcer: Announcer? = null
+    /** The overlay the screen reader is on now, and when the user last explored by touch. */
+    private var currentOverlay: OverlaySpec? = null
+    private var touchExploredAt = 0L
+    private var overlayFocusedAt = 0L
+    /** Tests set this; null = ask the system whether a screen reader (touch exploration) is on. */
+    var screenReaderOnOverride: Boolean? = null
+    private val scanRunnable = Runnable { scanNow() }
 
     /** The control "Label this" will name. */
     val lastTarget: NodeDescriptor? get() = if (this::logic.isInitialized) logic.lastTarget else null
 
     /** Everything except the system connections; tests call this directly. */
-    fun setUp(withSpeaker: Speaker? = null) {
+    fun setUp(withSpeaker: Speaker? = null, withHost: OverlayHost? = null) {
         store = LabelStore.get(this)
         prefs = Prefs(this)
+        prefs.migrate()
         logic = FocusLogic(packageName, clock = { android.os.SystemClock.elapsedRealtime() })
-        speaker = withSpeaker ?: speaker ?: TtsSpeaker(this) { prefs.language }
+        // The app's own voice is created only when the user turned it on.
+        speaker = withSpeaker ?: speaker
+        overlayHost = withHost ?: overlayHost ?: WindowOverlayHost(this, this)
+        overlays = OverlayManager(overlayHost!!)
+        announcer = Announcer(this)
         instance = this
     }
+
+    private fun voice(): Speaker? {
+        if (speaker == null && prefs.appVoice) speaker = TtsSpeaker(this) { prefs.language }
+        return speaker
+    }
+
+    private fun clock() = android.os.SystemClock.elapsedRealtime()
+
+    private fun screenReaderOn(): Boolean = screenReaderOnOverride
+        ?: (getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager).isTouchExplorationEnabled
+
+    /** Overlays are used when the screen reader reads labels (default) and a screen reader is on. */
+    fun overlayMode(): Boolean = this::prefs.isInitialized && !prefs.appVoice && screenReaderOn()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -84,6 +122,10 @@ class LabelService : AccessibilityService() {
     private fun cleanup() {
         if (instance === this) instance = null
         cancelPendingSpeech()
+        handler.removeCallbacks(scanRunnable)
+        if (this::overlays.isInitialized) overlays.clear()
+        liveNodes.clear()
+        announcer?.release(); announcer = null
         speaker?.shutdown(); speaker = null
         removeCaption()
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION_ID)
@@ -94,6 +136,15 @@ class LabelService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (!this::logic.isInitialized) return
         val type = event.eventType
+        when (type) {
+            AccessibilityEvent.TYPE_TOUCH_EXPLORATION_GESTURE_START -> { touchExploredAt = clock(); return }
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
+                // Our own overlay windows cause window events too; those never need a new scan.
+                if (event.packageName?.toString() != packageName) scheduleScan()
+                return
+            }
+        }
         if (type != AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED && type != AccessibilityEvent.TYPE_VIEW_FOCUSED) return
         val pkg = event.packageName?.toString() ?: return
         val node = event.source
@@ -105,16 +156,114 @@ class LabelService : AccessibilityService() {
         // With a screen reader on, keyboard focus and accessibility focus both fire; speak on one only.
         val a11yFocusUsed = (getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager).isTouchExplorationEnabled
         val speakAllowed = !(a11yFocusUsed && type == AccessibilityEvent.TYPE_VIEW_FOCUSED)
-        handleFocus(describe(node, pkg), windowType, speakAllowed)
+        val a11yFocus = type == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
+        handleFocus(describe(node, pkg), windowType, speakAllowed && (a11yFocus || !overlayMode())) {
+            try { node.window?.root?.let { r -> WindowScanner.scan(r, pkg).nodes.filter { it.readable }.map { it.desc.key } } } catch (_: Exception) { null }
+                ?: emptyList()
+        }
     }
 
-    /** The whole focus decision, also used by tests with a hand-made node. */
-    fun handleFocus(desc: NodeDescriptor, windowType: Int?, speakAllowed: Boolean = true) {
+    /**
+     * The whole focus decision, also used by tests with a hand-made node.
+     * [landedOrder] gives the reading order of the window focus landed in (to continue a swipe that left an overlay).
+     */
+    fun handleFocus(desc: NodeDescriptor, windowType: Int?, speakAllowed: Boolean = true, landedOrder: () -> List<String> = { emptyList() }) {
         val r = logic.onFocus(desc, windowType, imePackage(), prefs.systemWindowPackages, store.pack, prefs.speakHint, speakAllowed)
         r.systemWindowPackage?.let { prefs.systemWindowPackages = prefs.systemWindowPackages + it }
         if (r.focusChanged) { cancelPendingSpeech(); speaker?.stop() }
-        r.speak?.let { sayLabel(it) }
+        if (desc.packageName == packageName || !overlayMode()) { if (desc.packageName != packageName) r.speak?.let { sayLabel(it) }; return }
+        if (!speakAllowed) return
+        // The screen reader left one of our overlays and landed here.
+        val left = currentOverlay; currentOverlay = null
+        if (left != null && touchExploredAt < overlayFocusedAt) {
+            val dir = SwipeContinuation.direction(landedOrder(), desc.key, left.key)
+            val next = dir?.let { SwipeContinuation.next(left, it) }
+            if (next != null && focusNode(next)) return
+        }
+        val key = desc.key
+        val bounced = left != null && left.key == key
+        if (!bounced) {
+            if (!overlays.has(key) && Matcher.find(store.pack, "android", desc) != null) scanNow()
+            // Move the screen reader onto the overlay: it reads the label in its own voice.
+            if (overlays.has(key) && overlays.focus(key)) { cancelPendingSpeech(); return }
+        }
+        r.speak?.let { sayLabel(it) } // no overlay here: the screen reader announces the label
     }
+
+    private fun focusNode(key: String): Boolean {
+        val n = liveNodes[key] ?: return false
+        if (overlays.has(key)) return overlays.focus(key)
+        return try { n.refresh() && n.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS) } catch (_: Exception) { false }
+    }
+
+    // ---------- overlays ----------
+
+    fun scheduleScan(delayMs: Long = SCAN_DELAY_MS) {
+        handler.removeCallbacks(scanRunnable)
+        handler.postDelayed(scanRunnable, delayMs)
+    }
+
+    /** Read the app windows on screen and put an overlay over every labeled control (removing stale ones). */
+    fun scanNow() {
+        handler.removeCallbacks(scanRunnable)
+        if (!this::overlays.isInitialized) return
+        if (!overlayMode()) { overlays.clear(); liveNodes.clear(); return }
+        val ws = try { windows } catch (_: Exception) { emptyList() }
+        val screen = screenBox()
+        val minSide = (MIN_SIDE_DP * resources.displayMetrics.density).toInt()
+        val specs = ArrayList<OverlaySpec>()
+        val live = HashMap<String, AccessibilityNodeInfo>()
+        val ime = imePackage()
+        for (w in ws) {
+            if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val root = try { w.root } catch (_: Exception) { null } ?: continue
+            val pkg = root.packageName?.toString() ?: continue
+            if (!logic.isTarget(pkg, FocusLogic.WINDOW_APPLICATION, ime, prefs.systemWindowPackages)) continue
+            if (store.pack.target("android", pkg)?.labels.isNullOrEmpty()) continue
+            val res = WindowScanner.scan(root, pkg)
+            val wr = Rect(); w.getBoundsInScreen(wr)
+            val planned = OverlayPlanner.plan(res.nodes, store.pack, w.id, Box(wr.left, wr.top, wr.right, wr.bottom), screen,
+                WindowScanner.blockedFor(ws, w.layer, packageName), minSide, prefs.speakHint)
+            if (planned.isEmpty()) continue
+            val wanted = planned.flatMap { listOfNotNull(it.key, it.prevKey, it.nextKey) }.toSet()
+            res.nodes.forEachIndexed { i, n -> if (n.desc.key in wanted) live.putIfAbsent(n.desc.key, res.infos[i]) }
+            specs += planned
+        }
+        liveNodes.clear(); liveNodes.putAll(live)
+        overlays.sync(specs)
+    }
+
+    private fun screenBox(): Box {
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.let { return Box(it.left, it.top, it.right, it.bottom) }
+        val m = DisplayMetrics()
+        @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(m)
+        return Box(0, 0, m.widthPixels, m.heightPixels)
+    }
+
+    override fun onOverlayClick(spec: OverlaySpec): Boolean = forward(spec, AccessibilityNodeInfo.ACTION_CLICK)
+
+    override fun onOverlayLongClick(spec: OverlaySpec): Boolean = forward(spec, AccessibilityNodeInfo.ACTION_LONG_CLICK)
+
+    /** Do the action on the real control; when it is gone, the overlay goes too. */
+    private fun forward(spec: OverlaySpec, action: Int): Boolean {
+        val n = liveNodes[spec.key]
+        val ok = n != null && try { NodeClicker.perform(n, action) } catch (_: Exception) { false }
+        if (!ok) overlays.remove(spec.key)
+        scheduleScan()
+        return ok
+    }
+
+    override fun onOverlayFocused(spec: OverlaySpec) {
+        currentOverlay = spec
+        overlayFocusedAt = clock()
+        cancelPendingSpeech()
+        logic.focusedOverlayOf(spec.desc)
+        if (prefs.captions) showCaption(spec.label)
+        if (prefs.vibrate) Ui.vibrateLabel(this)
+    }
+
+    override fun onOverlayUnfocused(spec: OverlaySpec) { /* leaving is seen on the next focus event */ }
 
     private fun imePackage(): String? = try {
         Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
@@ -189,7 +338,7 @@ class LabelService : AccessibilityService() {
     private fun speakLater(text: String) {
         cancelPendingSpeech()
         val r = Runnable {
-            if (prefs.speechMode == Prefs.SPEECH_ANNOUNCE) announce(text) else speaker?.speak(text)
+            if (prefs.appVoice) voice()?.speak(text) else announce(text)
         }
         pendingSpeech += r
         handler.postDelayed(r, prefs.speechDelayMs.toLong().coerceIn(0, 3000))
@@ -197,16 +346,12 @@ class LabelService : AccessibilityService() {
 
     private fun cancelPendingSpeech() { pendingSpeech.forEach { handler.removeCallbacks(it) }; pendingSpeech.clear() }
 
+    /** Read by the screen reader in its own voice. Replaceable in tests. */
+    var announceSink: ((String) -> Unit)? = null
+
     private fun announce(text: String) {
-        val am = getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager
-        if (!am.isEnabled) return
-        @Suppress("DEPRECATION")
-        val ev = if (Build.VERSION.SDK_INT >= 30) AccessibilityEvent(AccessibilityEvent.TYPE_ANNOUNCEMENT)
-                 else AccessibilityEvent.obtain(AccessibilityEvent.TYPE_ANNOUNCEMENT)
-        ev.packageName = packageName
-        ev.className = javaClass.name
-        ev.text.add(text)
-        try { am.sendAccessibilityEvent(ev) } catch (_: IllegalStateException) { }
+        announceSink?.let { it(text); return }
+        (announcer ?: Announcer(this).also { announcer = it }).announce(text)
     }
 
     private fun showCaption(text: String) {
@@ -271,6 +416,8 @@ class LabelService : AccessibilityService() {
         private const val CHANNEL = "label_action"
         private const val NOTIFICATION_ID = 7
         private const val CAPTION_MS = 4000L
+        private const val SCAN_DELAY_MS = 120L
+        private const val MIN_SIDE_DP = 12
 
         @Volatile var instance: LabelService? = null
             private set

@@ -18,6 +18,14 @@ Every new version must install over the previous one and keep the user's labels.
   To move the project, change `project.json`, run `tools/sync_project_config.py`, rebuild.
 - Each release must carry `HamdelLabels-<version>.apk` and `HamdelLabels-<version>.apk.sha256`
   (build_all.sh makes both; the release workflow uploads both and uses `dist/release-notes.md` as the release text, Persian first).
+  0.1.1 only looks for these versioned names, so they must stay in every release.
+- Since 0.1.2 every release ALSO carries fixed names, so `https://github.com/<repo>/releases/latest/download/<name>` always
+  gives the newest file (for the pinned channel post and the website buttons):
+  `HamdelLabels.apk`, `HamdelLabels.apk.sha256`, `hamdelLabels.nvda-addon`, `hamdel-labels-web-chrome.zip`, `hamdel-labels-web-firefox.zip`.
+  The 0.1.2+ updater accepts either APK name (each only with its own `.sha256`). The full list is in `dist/RELEASE_ASSETS.txt`.
+- Release notes live in `docs/release-notes/<version>.md` (Markdown, Persian first, then a line `<!-- english -->` and the
+  English part). build_all.sh copies them to `dist/release-notes.md` (the release text) and the APK bundles the same file
+  for its "What's new" screen, which reads the release of the installed version (`/releases/tags/v<version>`) first.
 - The tag must be `v<version>` (the workflow checks it). The app installs only if the SHA-256 matches,
   the package is org.hamdel.labels, the signing certificate equals the installed app's, and the versionCode is higher.
 - Never publish a release as "latest" that is signed with another key: every phone would refuse it.

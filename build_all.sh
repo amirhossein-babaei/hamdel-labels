@@ -22,6 +22,9 @@ python3 tools/sync_project_config.py --check
 grep -q "^versionName=$VERSION$" android/version.properties || { echo "android/version.properties is not $VERSION" >&2; exit 1; }
 grep -q "^version = $VERSION$" nvda-addon/addon/manifest.ini || { echo "nvda-addon manifest is not $VERSION" >&2; exit 1; }
 grep -q "\"version\": \"$VERSION\"" web-extension/src/manifest.base.json || { echo "extension manifest is not $VERSION" >&2; exit 1; }
+# Release notes (Markdown, Persian first): the GitHub release text, and bundled in the APK for "What's new".
+NOTES="docs/release-notes/$VERSION.md"
+[ -s "$NOTES" ] || { echo "$NOTES is missing" >&2; exit 1; }
 
 # ---- Android (release, R8, v1+v2+v3 signatures) ----
 GRADLE_ARGS=(--no-daemon assembleRelease)
@@ -39,15 +42,8 @@ else
 fi
 # Checksum published next to the APK; the app's updater refuses an APK whose SHA-256 differs.
 (cd dist && sha256sum "HamdelLabels-$VERSION.apk" > "HamdelLabels-$VERSION.apk.sha256")
-# Release notes for the GitHub release (Persian first); the app shows them in its update dialog.
-python3 - "$VERSION" <<'PY'
-import json, sys
-v = sys.argv[1]
-r = next(x for x in json.load(open("site/releases.json", encoding="utf-8"))["releases"] if x["version"] == v)
-text = ("".join(f"- {n}\n" for n in r["notes"]["fa"]) + "\n---\n\n" + "".join(f"- {n}\n" for n in r["notes"]["en"]))
-for name in (f"dist/release-notes-{v}.md", "dist/release-notes.md"):
-    open(name, "w", encoding="utf-8").write(text)
-PY
+# Release notes for the GitHub release (Persian first); the app shows them in its update dialog and "What's new".
+cp "$NOTES" "dist/release-notes-$VERSION.md"; cp "$NOTES" dist/release-notes.md
 
 # ---- NVDA add-on ----
 python3 nvda-addon/build.py >/dev/null
@@ -56,6 +52,27 @@ cp "nvda-addon/dist/hamdelLabels-$VERSION.nvda-addon" dist/
 # ---- Browser extension ----
 web-extension/build.sh >/dev/null
 cp web-extension/dist/hamdel-labels-web-chrome-$VERSION.zip web-extension/dist/hamdel-labels-web-firefox-$VERSION.zip dist/
+
+# ---- Fixed "latest" names (0.1.2 on): https://github.com/<repo>/releases/latest/download/<name> always works ----
+cp "$APK" dist/HamdelLabels.apk
+(cd dist && sha256sum HamdelLabels.apk > HamdelLabels.apk.sha256)
+cp "dist/hamdelLabels-$VERSION.nvda-addon" dist/hamdelLabels.nvda-addon
+cp "dist/hamdel-labels-web-chrome-$VERSION.zip" dist/hamdel-labels-web-chrome.zip
+cp "dist/hamdel-labels-web-firefox-$VERSION.zip" dist/hamdel-labels-web-firefox.zip
+cmp -s "$APK" dist/HamdelLabels.apk || { echo "fixed-name APK differs" >&2; exit 1; }
+# The list of files to attach to the GitHub release (tag v$VERSION).
+cat > dist/RELEASE_ASSETS.txt <<EOF2
+HamdelLabels-$VERSION.apk
+HamdelLabels-$VERSION.apk.sha256
+hamdelLabels-$VERSION.nvda-addon
+hamdel-labels-web-chrome-$VERSION.zip
+hamdel-labels-web-firefox-$VERSION.zip
+HamdelLabels.apk
+HamdelLabels.apk.sha256
+hamdelLabels.nvda-addon
+hamdel-labels-web-chrome.zip
+hamdel-labels-web-firefox.zip
+EOF2
 
 if [ "${RUN_TESTS:-0}" = "1" ]; then
   node --test tests/core.test.js

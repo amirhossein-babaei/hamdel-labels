@@ -30,6 +30,7 @@ import java.util.Locale
 class HamdelApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        Prefs(this).migrate()
         Ui.applyNightMode(Prefs(this).theme)
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(Prefs(this).language))

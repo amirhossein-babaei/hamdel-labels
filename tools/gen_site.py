@@ -18,6 +18,14 @@ CHANNEL_TG = "tg://resolve?domain=Akademi_hamdel"
 # The GitHub repository comes from the single project config file.
 PROJECT_REPO = json.load(open(os.path.join(ROOT, "project.json"), encoding="utf-8"))["repo"]
 PROJECT_URL = "https://github.com/" + PROJECT_REPO
+# Permanent "latest version" links: every release (0.1.2 on) also carries these fixed asset names.
+LATEST_BASE = PROJECT_URL + "/releases/latest/download/"
+FIXED_NAMES = {
+    "android": "HamdelLabels.apk",
+    "windows": "hamdelLabels.nvda-addon",
+    "chrome": "hamdel-labels-web-chrome.zip",
+    "firefox": "hamdel-labels-web-firefox.zip",
+}
 FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹"
 
 
@@ -148,8 +156,8 @@ INSTALL = {
                 "Open the APK and install it. Then turn on Hamdel Labels in Accessibility settings."),
     "windows": ("فایل ‎.nvda-addon‎ را در ویندوز باز کنید تا NVDA آن را نصب کند. بعد NVDA را دوباره راه‌اندازی کنید.",
                 "Open the .nvda-addon file on Windows and NVDA installs it. Then restart NVDA."),
-    "chrome": ("فایل zip را باز کنید، در صفحه‌ی chrome://extensions «حالت توسعه‌دهنده» را روشن و پوشه را با «Load unpacked» بار کنید.",
-               "Unzip it, turn on Developer mode at chrome://extensions and use Load unpacked."),
+    "chrome": ("فایل zip را در یک پوشه باز کنید (Extract)، در صفحه‌ی chrome://extensions «حالت توسعه‌دهنده» را روشن و آن پوشه را با «Load unpacked» بار کنید.",
+               "Extract the zip into a folder, turn on Developer mode at chrome://extensions and load that folder with Load unpacked."),
     "firefox": ("در صفحه‌ی about:debugging گزینه‌ی «This Firefox» و بعد «Load Temporary Add-on» را بزنید و فایل zip را انتخاب کنید.",
                 "In about:debugging choose This Firefox, then Load Temporary Add-on, and pick the zip."),
 }
@@ -168,10 +176,78 @@ def downloads_html(rel):
   <h3>{T(fa, en)}</h3>
   <p class="ver">{T("نسخه‌ی " + fa_num(rel["version"]) + "، " + fa_num(rel["date"]), "Version " + rel["version"] + ", " + rel["date"])} · {human_size(f["size"])}</p>
   <p>{T(ifa, ien)}</p>
-  <p><a class="btn primary" href="downloads/{esc(f["name"])}" download>{T("دانلود " + fa, "Download for " + en)}</a></p>
-  <p class="note">SHA-256: <code>{f["sha256"]}</code></p>
+  <p><a class="btn primary" href="{esc(LATEST_BASE + FIXED_NAMES[f["platform"]])}">{T("دانلود " + fa, "Download for " + en)}</a></p>
+  <p class="note">{T("پیوند همیشگی آخرین نسخه:", "Permanent link to the latest version:")} <code dir="ltr">{esc(LATEST_BASE + FIXED_NAMES[f["platform"]])}</code></p>
+  <p class="note"><a href="downloads/{esc(f["name"])}" download>{T("نسخه‌ی " + fa_num(rel["version"]) + " از همین سایت", "Version " + rel["version"] + " from this site")}</a> · SHA-256: <code>{f["sha256"]}</code></p>
 </div>""")
     return '<div class="grid">' + "".join(cards) + "</div>"
+
+
+def install_help_html():
+    """Short install help: Android 13+ restricted setting, unknown apps, NVDA add-on, Chrome and Firefox."""
+    def sec(hid, h_fa, h_en, steps_fa, steps_en, note_fa="", note_en=""):
+        lis = "".join(f"<li>{T(a, b)}</li>" for a, b in zip(steps_fa, steps_en))
+        note = f'<p class="note">{T(note_fa, note_en)}</p>' if note_fa else ""
+        return f"""<section class="card" aria-labelledby="{hid}">
+  <h3 id="{hid}">{T(h_fa, h_en)}</h3>
+  <ol class="steps">{lis}</ol>{note}
+</section>"""
+    return f"""<section aria-labelledby="install-help" id="install-help-section">
+  <h2 id="install-help" tabindex="-1">{T("راهنمای نصب", "Install help")}</h2>
+  {sec("help-restricted", "اندروید ۱۳ و بالاتر: خطای «تنظیم محدودشده»", "Android 13 and later: the \"Restricted setting\" error",
+       ["اگر هنگام روشن کردن سرویس Hamdel Labels در تنظیمات دسترس‌پذیری پیام «تنظیم محدودشده» آمد، آن را ببندید.",
+        "به تنظیمات گوشی، بخش برنامه‌ها بروید و Hamdel Labels را باز کنید تا صفحه‌ی «اطلاعات برنامه» بیاید. (راه کوتاه: نماد برنامه را لمس کنید و نگه دارید و «اطلاعات برنامه» را بزنید.)",
+        "منوی «گزینه‌های بیشتر» (دکمه‌ی سه نقطه در بالای صفحه) را باز کنید.",
+        "«مجاز کردن تنظیمات محدودشده» را بزنید و با اثر انگشت یا رمز گوشی تأیید کنید.",
+        "به تنظیمات دسترس‌پذیری برگردید و سرویس Hamdel Labels را روشن کنید."],
+       ["If \"Restricted setting\" appears when you turn on the Hamdel Labels service in Accessibility settings, close it.",
+        "Open the phone's Settings, Apps, and open Hamdel Labels to reach its \"App info\" page. (Shortcut: touch and hold the app icon and choose App info.)",
+        "Open the \"More options\" menu (the three-dots button at the top).",
+        "Choose \"Allow restricted settings\" and confirm with your fingerprint or screen lock.",
+        "Go back to Accessibility settings and turn on the Hamdel Labels service."],
+       "این پیام فقط برای برنامه‌هایی می‌آید که بیرون از فروشگاه نصب شده‌اند. نام گزینه‌ها در گوشی‌های مختلف کمی فرق دارد.",
+       "Android shows this only for apps installed outside an app store. Option names differ a little between phones.")}
+  {sec("help-unknown", "اندروید: اجازه‌ی «نصب برنامه‌های ناشناس»", "Android: the \"Install unknown apps\" permission",
+       ["فایل HamdelLabels.apk را دانلود کنید و از اعلان دانلود یا برنامه‌ی فایل‌ها بازش کنید.",
+        "اگر اندروید گفت نصب از این منبع مجاز نیست، «تنظیمات» را بزنید و کلید «اجازه از این منبع» را برای همان برنامه (مثلاً مرورگر یا تلگرام) روشن کنید.",
+        "با دکمه‌ی برگشت به نصب برگردید و «نصب» را بزنید.",
+        "برای به‌روزرسانی از داخل خود برنامه هم یک بار همین اجازه برای Hamdel Labels خواسته می‌شود؛ برنامه خودش صفحه‌ی آن را باز می‌کند."],
+       ["Download HamdelLabels.apk and open it from the download notification or your files app.",
+        "If Android says installing from this source is not allowed, tap Settings and turn on \"Allow from this source\" for that app (for example your browser or Telegram).",
+        "Go back and tap Install.",
+        "For updates from inside the app, Android asks for the same permission once for Hamdel Labels; the app opens that page for you."])}
+  {sec("help-nvda", "ویندوز: نصب افزونه‌ی NVDA", "Windows: installing the NVDA add-on",
+       ["فایل hamdelLabels.nvda-addon را دانلود کنید.",
+        "در ویندوز روی فایل Enter بزنید (یا در NVDA از منوی ابزارها، «فروشگاه افزونه‌ها» و بعد «نصب از منبع خارجی» را بزنید و فایل را انتخاب کنید).",
+        "نصب را تأیید کنید و بگذارید NVDA دوباره راه‌اندازی شود.",
+        "روی کنترل بی‌نام بروید و NVDA+Shift+L را بزنید."],
+       ["Download hamdelLabels.nvda-addon.",
+        "Press Enter on the file in Windows (or in NVDA open Tools, Add-on store, then Install from external source, and pick the file).",
+        "Confirm the install and let NVDA restart.",
+        "Move to an unlabeled control and press NVDA+Shift+L."])}
+  {sec("help-chrome", "Chrome و Edge: نصب افزونه", "Chrome and Edge: installing the extension",
+       ["فایل hamdel-labels-web-chrome.zip را دانلود و در یک پوشه‌ی ثابت باز (Extract) کنید. آن پوشه را پاک نکنید.",
+        "در نوار آدرس chrome://extensions (در Edge: edge://extensions) را باز کنید.",
+        "کلید «حالت توسعه‌دهنده» (Developer mode) را روشن کنید.",
+        "«Load unpacked» را بزنید و همان پوشه را انتخاب کنید.",
+        "در هر صفحه، روی کنترل بی‌نام Alt+Shift+L را بزنید."],
+       ["Download hamdel-labels-web-chrome.zip and extract it into a folder you keep. Do not delete that folder.",
+        "Open chrome://extensions in the address bar (in Edge: edge://extensions).",
+        "Turn on Developer mode.",
+        "Choose Load unpacked and pick that folder.",
+        "On any page, press Alt+Shift+L on an unlabeled control."])}
+  {sec("help-firefox", "Firefox: نصب افزونه", "Firefox: installing the extension",
+       ["فایل hamdel-labels-web-firefox.zip را دانلود کنید.",
+        "در نوار آدرس about:debugging را باز کنید و «This Firefox» را بزنید.",
+        "«Load Temporary Add-on» را بزنید و فایل zip را انتخاب کنید.",
+        "در هر صفحه، روی کنترل بی‌نام Alt+Shift+L را بزنید."],
+       ["Download hamdel-labels-web-firefox.zip.",
+        "Open about:debugging in the address bar and choose This Firefox.",
+        "Choose Load Temporary Add-on and pick the zip file.",
+        "On any page, press Alt+Shift+L on an unlabeled control."],
+       "در Firefox معمولی، افزونه‌ی موقت با بستن Firefox برداشته می‌شود و باید دوباره بار شود. برای اطمینان، از برچسب‌هایتان فایل خروجی ‎.hlabels‎ نگه دارید.",
+       "In regular Firefox a temporary add-on is removed when Firefox closes and has to be loaded again. To be safe, keep an exported .hlabels file of your labels.")}
+</section>"""
 
 
 def build():
@@ -225,6 +301,7 @@ def build():
   <!-- RELEASES:END -->
   <p class="note">{T("حریم خصوصی: هیچ‌کدام از این برنامه‌ها برچسب یا اطلاعات شما را به اینترنت نمی‌فرستند. برچسب‌ها فقط روی دستگاه خودتان می‌مانند. برنامه‌ی اندروید فقط برای بررسی و دانلود نسخه‌ی تازه‌ی خودش از GitHub به اینترنت وصل می‌شود.",
      "Privacy: none of these apps send your labels or data to the internet. Labels stay on your own device. The Android app connects only to check for and download its own new versions from GitHub.")}</p>
+  {install_help_html()}
   <p><a href="changelog.html">{T("همه‌ی تغییرات نسخه‌ها", "Full changelog")}</a> · <a href="demo.html">{T("صفحه‌ی آزمایشی برای امتحان افزونه‌ی مرورگر", "Test page to try the browser extension")}</a></p>
 </section>
 {about_block()}

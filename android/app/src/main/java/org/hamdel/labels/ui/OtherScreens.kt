@@ -95,8 +95,11 @@ class SettingsActivity : BaseActivity() {
         listOf(R.id.h_speech, R.id.h_feedback, R.id.h_look, R.id.h_language, R.id.h_updates).forEach { Ui.heading(findViewById(it)) }
 
         val speech = findViewById<RadioGroup>(R.id.speech_group)
-        speech.check(if (prefs.speechMode == Prefs.SPEECH_TTS) R.id.speech_tts else R.id.speech_announce)
-        speech.setOnCheckedChangeListener { _, id -> prefs.speechMode = if (id == R.id.speech_tts) Prefs.SPEECH_TTS else Prefs.SPEECH_ANNOUNCE }
+        speech.check(if (prefs.appVoice) R.id.speech_tts else R.id.speech_talkback)
+        speech.setOnCheckedChangeListener { _, id ->
+            prefs.speechMode = if (id == R.id.speech_tts) Prefs.SPEECH_TTS else Prefs.SPEECH_TALKBACK
+            LabelService.instance?.scheduleScan(0) // put overlays up, or take them down
+        }
 
         val delay = findViewById<RadioGroup>(R.id.delay_group)
         delay.check(when { prefs.speechDelayMs <= 300 -> R.id.delay_short; prefs.speechDelayMs >= 700 -> R.id.delay_long; else -> R.id.delay_normal })
@@ -105,7 +108,8 @@ class SettingsActivity : BaseActivity() {
         }
         bindSwitch(R.id.sw_auto_update, prefs.autoUpdateCheck) { prefs.autoUpdateCheck = it }
         findViewById<MaterialButton>(R.id.btn_check_updates).setOnClickListener { org.hamdel.labels.update.UpdateUi.checkNow(this, it) }
-        bindSwitch(R.id.sw_hint, prefs.speakHint) { prefs.speakHint = it }
+        findViewById<MaterialButton>(R.id.btn_app_changes).setOnClickListener { startActivity(WhatsNewActivity.intent(this, fromSettings = true)) }
+        bindSwitch(R.id.sw_hint, prefs.speakHint) { prefs.speakHint = it; LabelService.instance?.scheduleScan(0) }
         bindSwitch(R.id.sw_vibrate, prefs.vibrate) { prefs.vibrate = it }
         bindSwitch(R.id.sw_captions, prefs.captions) { prefs.captions = it }
         bindSwitch(R.id.sw_notification, prefs.notificationAction) {

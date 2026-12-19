@@ -1,5 +1,19 @@
 # تغییرات نسخه‌ها / Changelog
 
+## 0.1.2 — 2026-12-19
+
+- برچسب‌ها را حالا خود TalkBack با صدای خودش می‌خواند: یک لایه‌ی نامرئی با نام شما دقیقاً روی دکمه‌ی بی‌نام قرار می‌گیرد؛ با کشیدن انگشت یا حرکت به چپ و راست خوانده می‌شود و با دو بار ضربه، دکمه‌ی اصلی زده می‌شود (دو بار ضربه و نگه داشتن: فشار طولانی). لایه همراه صفحه جابه‌جا و با ناپدید شدن دکمه برداشته می‌شود و روی نوارهای سیستم، صفحه‌کلید و دکمه‌های کناری نمی‌افتد. هر جا لایه جا نشود، TalkBack نام را اعلام می‌کند.
+- صدای خود برنامه فقط یک گزینه‌ی اختیاری در تنظیمات است و به‌طور پیش‌فرض خاموش است؛ کاربران نسخه‌ی قبل به حالت تازه منتقل می‌شوند.
+- صفحه‌ی «تغییرات نسخهٔ جدید»: بعد از نصب یا به‌روزرسانی یک بار نمایش داده می‌شود (از GitHub، یا نسخه‌ی همراه برنامه بدون اینترنت)، با تیتر، فهرست و پیوند؛ دکمه‌ی «متوجه شدم» و گزینه‌ی «تغییرات برنامه» در تنظیمات.
+- پنجره‌ی نسخه‌ی تازه با دو دکمه‌ی «به‌روزرسانی» و «بعداً»؛ «بعداً» همان نسخه را تا فردا دوباره پیشنهاد نمی‌کند. اعلام شروع، لغو و پیشرفت دانلود.
+- پیوندهای همیشگی دانلود آخرین نسخه (releases/latest/download) برای همه‌ی بخش‌ها، و راهنمای نصب: خطای «تنظیم محدودشده» در اندروید ۱۳ و بالاتر، اجازه‌ی نصب برنامه‌های ناشناس، افزونه‌ی NVDA، Chrome و Firefox.
+
+- TalkBack itself now reads your labels in its own voice: an invisible layer carrying your name sits exactly over the unlabeled button; it is read when you explore by touch or swipe, and a double tap presses the real button (double tap and hold: long press). The layer follows scrolling, is removed when the button disappears, and never covers system bars, the keyboard or neighbouring buttons. Where no layer fits, TalkBack announces the name.
+- The app's own voice is now only an optional setting, off by default; users of the previous version are moved to the new mode.
+- "What's new" screen: shown once after an install or update (from GitHub, or the copy inside the app when offline), with headings, lists and links; a "Got it" button and "App changes" in Settings.
+- The new-version dialog has "Update" and "Later"; "Later" does not offer the same version again until tomorrow. Download start, cancel and progress are announced.
+- Permanent download links to the latest version (releases/latest/download) for every part, and install help: the Android 13+ "restricted setting" error, the install unknown apps permission, the NVDA add-on, Chrome and Firefox.
+
 ## 0.1.1 — 2026-12-18
 
 - رفع اشکال مهم اندروید: نام‌گذاری با دکمه‌ی دسترس‌پذیری گاهی خودِ دکمه‌ی دسترس‌پذیری (نوار سیستم) را نام‌گذاری می‌کرد، نه دکمه‌ی برنامه را. حالا همیشه آخرین کنترلی که در خود برنامه روی آن بودید نام‌گذاری می‌شود؛ نوار سیستم، دکمه‌ی دسترس‌پذیری، صفحه‌کلید، صفحه‌خوان و خود Hamdel Labels هیچ‌وقت هدف نیستند.

@@ -23,6 +23,9 @@ data class NodeDescriptor(
         nearText?.let { put("nearText", it) }
     }
 
+    /** Identity of this control on screen (same fields as focus tracking); overlays and focus use it. */
+    val key: String get() = listOf(packageName, resourceId, className, indexPath, text, contentDescription).joinToString("|")
+
     /** True when a screen reader has nothing to say about this control. */
     val isUnlabeled: Boolean get() = text.isNullOrBlank() && contentDescription.isNullOrBlank()
 

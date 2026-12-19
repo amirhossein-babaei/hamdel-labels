@@ -70,7 +70,10 @@ class FocusLogic(
         return Result(text, changed, sysPkg)
     }
 
-    private fun focusKey(n: NodeDescriptor) = listOf(n.packageName, n.resourceId, n.className, n.indexPath, n.text, n.contentDescription).joinToString("|")
+    private fun focusKey(n: NodeDescriptor) = n.key
+
+    /** The user is on the label overlay of [node]: "Label this" must name that control. */
+    fun focusedOverlayOf(node: NodeDescriptor) { lastTarget = node }
 
     companion object {
         // Same values as android.view.accessibility.AccessibilityWindowInfo.TYPE_*

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <ScrollView android:id="@+id/wn_scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="16dp">
+            <TextView android:id="@+id/wn_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+            <TextView android:id="@+id/wn_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:paddingTop="8dp" android:accessibilityLiveRegion="polite"
+                android:text="@string/whats_new_loading" android:textAppearance="?attr/textAppearanceBodyMedium" />
+            <LinearLayout android:id="@+id/wn_body" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:paddingTop="4dp" />
+        </LinearLayout>
+    </ScrollView>
+    <com.google.android.material.button.MaterialButton android:id="@+id/wn_got_it"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_margin="16dp"
+        android:minHeight="64dp" android:text="@string/whats_new_got_it" />
+</LinearLayout>

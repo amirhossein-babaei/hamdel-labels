@@ -75,6 +75,7 @@
         <activity android:name=".ui.ExportActivity" android:label="@string/export" android:parentActivityName=".ui.MainActivity" />
         <activity android:name=".ui.SettingsActivity" android:label="@string/settings" android:parentActivityName=".ui.MainActivity" />
         <activity android:name=".ui.AboutActivity" android:label="@string/about" android:parentActivityName=".ui.MainActivity" />
+        <activity android:name=".ui.WhatsNewActivity" android:label="@string/whats_new_title" android:parentActivityName=".ui.MainActivity" />
         <activity android:name=".ui.DisclosureActivity" android:label="@string/privacy" android:parentActivityName=".ui.MainActivity" />
         <activity android:name=".ui.LabelDialogActivity" android:label="@string/dialog_title"
             android:theme="@style/Theme.Hamdel.Dialog" android:excludeFromRecents="true"

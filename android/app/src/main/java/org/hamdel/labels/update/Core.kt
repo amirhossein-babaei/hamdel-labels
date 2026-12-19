@@ -66,14 +66,14 @@ object Net {
     }
 
     /** Opens [url], following up to 5 redirects by hand so every hop is checked for https. */
-    fun open(url: String, headers: Map<String, String> = emptyMap()): HttpURLConnection {
+    fun open(url: String, headers: Map<String, String> = emptyMap(), connectMs: Int = connectTimeoutMs, readMs: Int = readTimeoutMs): HttpURLConnection {
         var u = URL(url)
         repeat(6) {
             checkUrl(u)
             val c = u.openConnection() as HttpURLConnection
             c.instanceFollowRedirects = false
-            c.connectTimeout = connectTimeoutMs
-            c.readTimeout = readTimeoutMs
+            c.connectTimeout = connectMs
+            c.readTimeout = readMs
             c.setRequestProperty("User-Agent", "HamdelLabels/${BuildConfig.VERSION_NAME}")
             headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
             val code = c.responseCode
@@ -104,6 +104,10 @@ object Net {
 
 /** Reads the latest GitHub release of [repo] and picks out the APK and its .sha256 file. */
 class UpdateChecker(private val apiBase: String = UpdateConfig.API_BASE, private val repo: String = UpdateConfig.REPO) {
+    companion object {
+        /** Fixed asset name used for the permanent ".../releases/latest/download/HamdelLabels.apk" link. */
+        const val FIXED_APK = "HamdelLabels.apk"
+    }
 
     /** The latest release, or null when it is not newer than [currentCode]. */
     fun check(currentCode: Long): UpdateInfo? {
@@ -132,9 +136,15 @@ class UpdateChecker(private val apiBase: String = UpdateConfig.API_BASE, private
         val assets = o.optJSONArray("assets") ?: throw UpdateException(UpdateException.Kind.BAD_RELEASE, "No files")
         var apk: JSONObject? = null; var sha: JSONObject? = null
         val list = (0 until assets.length()).map { assets.getJSONObject(it) }
-        apk = list.firstOrNull { it.optString("name") == "HamdelLabels-$name.apk" }
-            ?: list.firstOrNull { it.optString("name").startsWith("HamdelLabels-") && it.optString("name").endsWith(".apk") }
-        if (apk != null) sha = list.firstOrNull { it.optString("name") == apk.optString("name") + ".sha256" }
+        // Since 0.1.2 a release carries both the versioned names and fixed "latest" names; either is accepted.
+        // Each APK is paired only with its own checksum file (<apk name>.sha256).
+        val candidates = listOf("HamdelLabels-$name.apk", FIXED_APK) +
+            list.map { it.optString("name") }.filter { it.startsWith("HamdelLabels-") && it.endsWith(".apk") }
+        for (cand in candidates.distinct()) {
+            val a = list.firstOrNull { it.optString("name") == cand } ?: continue
+            val s = list.firstOrNull { it.optString("name") == "$cand.sha256" } ?: continue
+            apk = a; sha = s; break
+        }
         if (apk == null || sha == null) throw UpdateException(UpdateException.Kind.BAD_RELEASE, "APK or checksum missing")
         val size = apk.optLong("size", -1)
         if (size <= 0 || size > UpdateConfig.MAX_APK_BYTES) throw UpdateException(UpdateException.Kind.BAD_RELEASE, "Bad size")
@@ -326,4 +336,30 @@ class ProgressAnnouncer(private val step: Int = 10) {
         return null
     }
     fun reset() { last = 0 }
+}
+
+/** "Later" in the update dialog: the same version is not offered again for a day; a newer one is. */
+object Snooze {
+    const val DAY_MS = 24L * 60 * 60 * 1000
+
+    fun shouldOffer(versionCode: Long, snoozedVersion: Long, snoozedAt: Long, now: Long): Boolean =
+        !(versionCode == snoozedVersion && now - snoozedAt in 0 until DAY_MS)
+}
+
+/** Release notes of one version: from its GitHub release, or the copy inside the app. */
+object ReleaseNotes {
+    /** Replaceable in tests; null result = not available. */
+    @Volatile var fetcher: (String) -> String? = { v -> fetch(v) }
+
+    /** Body (Markdown) of the GitHub release for tag v[version], or null on any failure. */
+    fun fetch(version: String, apiBase: String = UpdateConfig.API_BASE, repo: String = UpdateConfig.REPO): String? = try {
+        val c = Net.open("$apiBase/repos/$repo/releases/tags/v$version", mapOf("Accept" to "application/vnd.github+json"), 6000, 8000)
+        if (c.responseCode != 200) null
+        else JSONObject(Net.readSmall(c, 1_000_000)).optString("body").trim().takeIf { it.isNotEmpty() }
+    } catch (_: Exception) { null }
+
+    /** The notes bundled in the APK (assets/release-notes/<version>.md), or null. */
+    fun bundled(context: android.content.Context, version: String): String? = try {
+        context.assets.open("release-notes/$version.md").use { it.readBytes().toString(Charsets.UTF_8) }.trim().takeIf { it.isNotEmpty() }
+    } catch (_: Exception) { null }
 }

@@ -115,3 +115,17 @@ test("home page screenshots", async ({ page }) => {
   await page.click("button[data-action=lang]");
   await page.screenshot({ path: path.join(dir, "site-home-fa-mobile.png") });
 });
+
+test("download buttons use the permanent latest links and install help is there", async ({ page }) => {
+  await page.goto("/index.html");
+  const base = "https://github.com/amirhossein-babaei/hamdel-labels/releases/latest/download/";
+  for (const name of ["HamdelLabels.apk", "hamdelLabels.nvda-addon", "hamdel-labels-web-chrome.zip", "hamdel-labels-web-firefox.zip"]) {
+    await expect(page.locator(`a.btn.primary[href="${base}${name}"]`)).toHaveCount(1);
+  }
+  await expect(page.locator("h2#install-help")).toHaveCount(1);
+  for (const id of ["help-restricted", "help-unknown", "help-nvda", "help-chrome", "help-firefox"]) {
+    await expect(page.locator(`h3#${id}`)).toHaveCount(1);
+  }
+  await expect(page.locator("#help-restricted + ol")).toContainText("مجاز کردن تنظیمات محدودشده");
+  await expect(page.locator("#help-restricted + ol")).toContainText("گزینه‌های بیشتر");
+});

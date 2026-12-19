@@ -32,7 +32,12 @@ class UpdateActivity : BaseActivity() {
         findViewById<MaterialButton>(R.id.upd_cancel).setOnClickListener {
             UpdateService.cancel(this)
             findViewById<MaterialButton>(R.id.upd_cancel).isEnabled = false
+            findViewById<TextView>(R.id.upd_status).setText(R.string.upd_cancelling)
+            speak(getString(R.string.upd_cancelling))
         }
+        findViewById<View>(R.id.upd_bar).contentDescription = getString(R.string.upd_progress_desc)
+        if (savedInstanceState == null && UpdateState.state !is UpdateState.State.Failed && UpdateState.info != null)
+            speak(getString(R.string.upd_started, ProgressText.digits(UpdateState.info!!.versionName, lang())))
         findViewById<MaterialButton>(R.id.upd_retry).setOnClickListener {
             UpdateState.info?.let { announcer.reset(); UpdateService.start(this, it) }
         }
@@ -123,19 +128,25 @@ class UpdateActivity : BaseActivity() {
 
 /** Checks for an update and shows the "new version" dialog. */
 object UpdateUi {
+    /** Tests turn this on to run the automatic check with a fake checker. */
+    @Volatile var allowInTests = false
+
     /** Automatic check on app start: at most every few hours, silent on errors. */
-    fun autoCheck(activity: Activity) {
+    fun autoCheck(activity: Activity, checker: () -> UpdateInfo? = { UpdateChecker().check(PlatformArchiveReader.ownVersionCode(activity)) },
+                  async: (Runnable) -> Unit = { Thread(it).start() }) {
         val prefs = Prefs(activity)
-        if (!prefs.autoUpdateCheck || android.os.Build.FINGERPRINT == "robolectric") return
+        if (!prefs.autoUpdateCheck) return
+        if (android.os.Build.FINGERPRINT == "robolectric" && !allowInTests) return
         val now = System.currentTimeMillis()
         if (now - prefs.lastUpdateCheck < UpdateConfig.CHECK_INTERVAL_MS) return
         if (UpdateState.state is UpdateState.State.Downloading) return
         prefs.lastUpdateCheck = now
-        val current = PlatformArchiveReader.ownVersionCode(activity)
-        Thread {
-            val info = try { UpdateChecker().check(current) } catch (_: Exception) { null }
-            if (info != null) activity.runOnUiThread { if (!activity.isFinishing && !activity.isDestroyed) showDialog(activity, info) }
-        }.start()
+        async(Runnable {
+            val info = try { checker() } catch (_: Exception) { null }
+            // A version the user put off with "Later" is offered again after a day, or when a newer one appears.
+            if (info != null && Snooze.shouldOffer(info.versionCode, prefs.snoozedVersion, prefs.snoozedAt, System.currentTimeMillis()))
+                activity.runOnUiThread { if (!activity.isFinishing && !activity.isDestroyed) showDialog(activity, info) }
+        })
     }
 
     /** "Check for updates" button: always checks and always says the result. */
@@ -161,19 +172,40 @@ object UpdateUi {
     fun dialogMessage(activity: Activity, info: UpdateInfo): String {
         val l = Prefs(activity).language
         val size = if (l == "fa") "${ProgressText.mb(info.apkSize, l)} مگابایت" else "${ProgressText.mb(info.apkSize, l)} MB"
-        val notes = info.notes.ifBlank { activity.getString(R.string.upd_no_notes) }
-        return activity.getString(R.string.upd_dialog_message, ProgressText.digits(info.versionName, l), size, notes)
+        return activity.getString(R.string.upd_dialog_intro, ProgressText.digits(info.versionName, l), size)
     }
 
-    fun showDialog(activity: Activity, info: UpdateInfo) {
-        AlertDialog.Builder(activity)
-            .setTitle(activity.getString(R.string.upd_dialog_title, ProgressText.digits(info.versionName, Prefs(activity).language)))
-            .setMessage(dialogMessage(activity, info))
+    /**
+     * "New version" dialog: title, version and size, the release notes (rendered, with headings and lists),
+     * then two clear buttons: "Update" and "Later". "Later" (or closing the dialog) puts this version off for a day.
+     */
+    fun showDialog(activity: Activity, info: UpdateInfo): AlertDialog {
+        val l = Prefs(activity).language
+        val v = activity.layoutInflater.inflate(R.layout.dialog_update, null)
+        v.findViewById<TextView>(R.id.upd_dialog_intro).text = dialogMessage(activity, info)
+        Ui.heading(v.findViewById(R.id.upd_dialog_changes))
+        val notes = info.notes.ifBlank { activity.getString(R.string.upd_no_notes) }
+        org.hamdel.labels.ui.MarkdownViews.render(activity, v.findViewById(R.id.upd_dialog_notes), org.hamdel.labels.ui.Markdown.forLanguage(notes, l))
+        var decided = false
+        val d = AlertDialog.Builder(activity)
+            .setTitle(activity.getString(R.string.upd_dialog_title, ProgressText.digits(info.versionName, l)))
+            .setView(v)
             .setPositiveButton(R.string.upd_update) { _, _ ->
+                decided = true
                 UpdateService.start(activity, info)
                 activity.startActivity(android.content.Intent(activity, UpdateActivity::class.java))
             }
-            .setNegativeButton(R.string.upd_later, null)
-            .show()
+            .setNegativeButton(R.string.upd_later) { _, _ -> decided = true; snooze(activity, info) }
+            .setOnCancelListener { if (!decided) { decided = true; snooze(activity, info) } }
+            .create()
+        d.show()
+        return d
+    }
+
+    fun snooze(activity: Activity, info: UpdateInfo) {
+        val p = Prefs(activity)
+        p.snoozedVersion = info.versionCode
+        p.snoozedAt = System.currentTimeMillis()
+        Ui.notify(activity.findViewById(android.R.id.content), activity.getString(R.string.upd_snoozed))
     }
 }

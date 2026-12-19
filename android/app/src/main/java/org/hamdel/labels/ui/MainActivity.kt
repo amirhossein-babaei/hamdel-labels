@@ -32,7 +32,11 @@ class MainActivity : BaseActivity() {
         Ui.heading(findViewById(R.id.title))
         Ui.heading(findViewById(R.id.howto_title))
         LabelStore.get(this).addListener(storeListener)
-        if (savedInstanceState == null) org.hamdel.labels.update.UpdateUi.autoCheck(this)
+        if (savedInstanceState == null) {
+            // First start of a new version (or a fresh install): show what changed; the update check waits for the next start.
+            if (WhatsNewActivity.shouldShow(this)) startActivity(WhatsNewActivity.intent(this, fromSettings = false))
+            else org.hamdel.labels.update.UpdateUi.autoCheck(this)
+        }
         if (savedInstanceState == null) Ui.animateIn(listOf(
             findViewById(R.id.card_status), findViewById(R.id.card_howto), findViewById(R.id.card_menu)))
     }
