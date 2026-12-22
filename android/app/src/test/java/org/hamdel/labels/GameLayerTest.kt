@@ -195,7 +195,10 @@ class GameLayerTest {
         val pending = ArrayList<() -> Unit>()
         /** What the system answers for each dispatch, in order: "ok", "cancel" or "refuse" (then "ok"). */
         val answers = ArrayDeque<String>()
-        override fun setTouchable(touchable: Boolean, applied: () -> Unit) { log += if (touchable) "touchable" else "not-touchable"; pending += { log += "applied"; applied() } }
+        override fun setTouchable(touchable: Boolean, applied: () -> Unit) {
+            if (touchable) { log += "touchable"; applied(); return }
+            log += "not-touchable"; pending += { log += "applied"; applied() }
+        }
         override fun passthrough(box: Box?) { log += if (box == null) "passthrough-off" else "passthrough:${box.left},${box.top}" }
         override fun dispatch(gesture: Any, done: (Boolean) -> Unit): Boolean {
             val a = answers.removeFirstOrNull() ?: "ok"
