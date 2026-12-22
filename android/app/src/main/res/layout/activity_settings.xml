@@ -28,6 +28,14 @@
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_captions" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/captions" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_notification" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/notification_action" />
 
+        <TextView android:id="@+id/h_game" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="20dp"
+            android:text="@string/h_game" android:textAppearance="?attr/textAppearanceTitleLarge" />
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_game_mode" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/game_mode_switch" />
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_game_auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/game_auto_switch" />
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_game_announce" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/game_announce_switch" />
+        <TextView android:id="@+id/game_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="4dp"
+            android:text="@string/game_help" android:textAppearance="?attr/textAppearanceBodyMedium" />
+
         <TextView android:id="@+id/h_look" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="20dp"
             android:text="@string/h_look" android:textAppearance="?attr/textAppearanceTitleLarge" />
         <RadioGroup android:id="@+id/theme_group" android:layout_width="match_parent" android:layout_height="wrap_content"

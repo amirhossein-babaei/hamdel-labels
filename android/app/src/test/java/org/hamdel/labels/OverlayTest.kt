@@ -6,6 +6,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.hamdel.labels.R
 import org.hamdel.labels.core.Label
 import org.hamdel.labels.core.LabelStore
 import org.hamdel.labels.core.NodeDescriptor
@@ -173,6 +174,37 @@ class OverlayTest {
         assertTrue(v.performLongClick())
         v.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
         assertEquals(listOf("click", "long", "focus"), clicks)
+    }
+
+    @Test fun gameRegionOverlayOffersSwipeActionsToTheScreenReader() {
+        val calls = mutableListOf<Int>()
+        val cb = object : LabelOverlayView.Callbacks {
+            override fun onOverlayClick(spec: OverlaySpec): Boolean = true
+            override fun onOverlayLongClick(spec: OverlaySpec): Boolean = true
+            override fun onOverlayFocused(spec: OverlaySpec) {}
+            override fun onOverlayUnfocused(spec: OverlaySpec) {}
+            override fun onOverlayCustomAction(spec: OverlaySpec, actionId: Int): Boolean { calls += actionId; return true }
+        }
+        val region = org.hamdel.labels.core.RegionLabel("r1", 0.1, 0.6, 0.2, 0.3, "حرکت")
+        val s = spec().copy(region = region, longClickable = true,
+            customActions = listOf(org.hamdel.labels.service.CustomAction(R.id.game_action_swipe_up, "بالا"), org.hamdel.labels.service.CustomAction(R.id.game_action_hold, "نگه داشتن")))
+        val v = LabelOverlayView(ctx, s, cb)
+        @Suppress("DEPRECATION") val info = AccessibilityNodeInfo.obtain()
+        v.onInitializeAccessibilityNodeInfo(info)
+        val ids = info.actionList.map { it.id }
+        assertTrue(ids.contains(R.id.game_action_swipe_up))
+        assertTrue(ids.contains(R.id.game_action_hold))
+        assertTrue(ids.contains(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+        assertTrue(v.performAccessibilityAction(R.id.game_action_hold, null))
+        assertEquals(listOf(R.id.game_action_hold), calls)
+    }
+
+    @Test fun gameModeOffChangesNothingForNormalApps() {
+        assertFalse(Prefs(ctx).gameMode)
+        val host = FakeHost(); val s = service(host)
+        s.scanNow()
+        assertTrue(host.live.isEmpty())
+        assertNull(s.game.activePkg)
     }
 
     private val started = mutableListOf<LabelService>()

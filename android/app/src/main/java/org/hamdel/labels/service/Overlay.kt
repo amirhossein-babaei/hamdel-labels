@@ -3,6 +3,7 @@ package org.hamdel.labels.service
 import org.hamdel.labels.core.Matcher
 import org.hamdel.labels.core.NodeDescriptor
 import org.hamdel.labels.core.Pack
+import org.hamdel.labels.core.RegionLabel
 
 /*
  * "The screen reader reads the label" (0.1.2): a transparent accessibility overlay that carries the
@@ -91,7 +92,14 @@ data class OverlaySpec(
     /** Keys of the controls before and after this one in reading order, to continue a swipe that leaves the overlay. */
     val prevKey: String?,
     val nextKey: String?,
+    /** Game mode: the screen-position label this overlay shows (double tap = a tap gesture at its centre). */
+    val region: RegionLabel? = null,
+    /** Extra actions for the screen reader's actions menu (game mode: swipes, hold, read the screen). */
+    val customActions: List<CustomAction> = emptyList(),
 )
+
+/** One extra action of an overlay: [id] is a resource id, [label] what the screen reader says. */
+data class CustomAction(val id: Int, val label: String)
 
 object OverlayPlanner {
     private val ROLES = setOf(
@@ -165,6 +173,8 @@ interface OverlayHost {
     fun remove(handle: Any)
     /** Move the screen reader's focus onto this overlay. */
     fun focus(handle: Any): Boolean
+    /** Let touches through the overlay (false) while a gesture is sent to the game below it, then take them again. */
+    fun setTouchable(handle: Any, touchable: Boolean) {}
 }
 
 /**
@@ -194,6 +204,9 @@ class OverlayManager(private val host: OverlayHost, private val maxOverlays: Int
     fun clear() { shown.values.toList().forEach { host.remove(it.second) }; shown.clear() }
 
     fun focus(key: String): Boolean = shown[key]?.let { host.focus(it.second) } ?: false
+
+    /** Game mode: overlays must not catch the tap the service sends to the game under them. */
+    fun setAllTouchable(touchable: Boolean) { shown.values.forEach { host.setTouchable(it.second, touchable) } }
 }
 
 /**

@@ -9,7 +9,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** Data model for the .hlabels format, version 1 (see spec/HLABELS_SPEC.md). */
+/** Data model for the .hlabels format, version 1 (see spec/HLABELS_SPEC.md), with the optional "game" section (Game.kt). */
 
 val MATCH_FIELDS = listOf(
     "resourceId", "className", "text", "contentDescription", "indexPath",
@@ -40,7 +40,12 @@ data class Target(
     val app: String,
     val appVersion: String? = null,
     val labels: List<Label> = emptyList(),
-)
+    /** Game mode: screens and labels on screen positions (optional; Android only for now). */
+    val game: GameSection? = null,
+) {
+    /** Nothing left to keep for this app. */
+    val isEmpty: Boolean get() = labels.isEmpty() && (game == null || game.isEmpty)
+}
 
 data class Pack(
     val info: PackInfo,
@@ -48,13 +53,22 @@ data class Pack(
 ) {
     val labelCount: Int get() = targets.sumOf { it.labels.size }
 
+    /** Labels on screen positions (game mode). */
+    val regionCount: Int get() = targets.sumOf { it.game?.regions?.size ?: 0 }
+
+    /** Replace the game section of an app ([game] empty = remove it). */
+    fun withGame(platform: String, app: String, game: GameSection): Pack {
+        val t = target(platform, app) ?: Target(platform, app)
+        return withTarget(t.copy(game = game.takeUnless { it.isEmpty }))
+    }
+
     fun target(platform: String, app: String): Target? =
         targets.firstOrNull { it.platform == platform && normApp(platform, it.app) == normApp(platform, app) }
 
     fun withTarget(t: Target): Pack {
         val idx = targets.indexOfFirst { it.platform == t.platform && normApp(t.platform, it.app) == normApp(t.platform, t.app) }
         val list = targets.toMutableList()
-        if (t.labels.isEmpty()) { if (idx >= 0) list.removeAt(idx) }
+        if (t.isEmpty) { if (idx >= 0) list.removeAt(idx) }
         else if (idx >= 0) list[idx] = t else list.add(t)
         return copy(info = info.copy(updated = nowIso()), targets = list)
     }
@@ -107,6 +121,7 @@ data class Pack(
                 ls.put(lj)
             }
             tj.put("labels", ls)
+            t.game?.takeUnless { it.isEmpty }?.let { tj.put("game", it.toJson()) }
             ts.put(tj)
         }
         o.put("targets", ts)
@@ -201,7 +216,7 @@ object HLabelsParser {
             val t = targets.opt(ti)
             if (t !is JSONObject) { e += Problem(tp, "برنامه‌ی شماره‌ی $tn درست نیست.", "Target ${ti + 1} is not an object."); continue }
             val app = (t.opt("app") as? String).orEmpty()
-            for (k in t.keyList()) if (k !in listOf("platform", "app", "appVersion", "labels"))
+            for (k in t.keyList()) if (k !in listOf("platform", "app", "appVersion", "labels", "game"))
                 e += Problem("$tp.$k", "فیلد ناشناخته «$k» در برنامه‌ی شماره‌ی $tn.", "Unknown field \"$k\" in target ${ti + 1}.")
             if (t.opt("platform") !in PLATFORMS) e += Problem("$tp.platform",
                 "سکوی برنامه‌ی شماره‌ی $tn باید android یا windows یا web باشد.", "Target ${ti + 1} platform must be android, windows or web.")
@@ -210,6 +225,7 @@ object HLabelsParser {
                 "نسخه‌ی برنامه‌ی شماره‌ی $tn باید متن باشد.", "Target ${ti + 1} appVersion must be text.")
             val labels = t.opt("labels")
             val appFa = app.ifBlank { tn }; val appEn = app.ifBlank { "target ${ti + 1}" }
+            if (t.has("game")) e += GameSection.validate(t.opt("game"), "$tp.game", " در برنامه‌ی $appFa", " in $appEn")
             if (labels !is JSONArray) { e += Problem("$tp.labels", "برنامه‌ی $appFa فهرست برچسب ندارد.", "Target $appEn has no labels list."); continue }
             for (li in 0 until labels.length()) {
                 val ln = faNum(li + 1); val lp = "$tp.labels[$li]"
@@ -252,7 +268,7 @@ object HLabelsParser {
                 val l = ls.getJSONObject(j)
                 val m = l.getJSONObject("match")
                 Label(m.keys().asSequence().associateWith { m.getString(it) }, l.getString("label"), l.s("hint"), l.s("role"))
-            })
+            }, t.optJSONObject("game")?.let { GameSection.build(it) }?.takeUnless { it.isEmpty })
         }
         return Pack(info, targets)
     }

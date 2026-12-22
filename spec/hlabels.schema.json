@@ -37,7 +37,53 @@
         "app": { "type": "string", "minLength": 1, "maxLength": 300,
                  "description": "Android package name, Windows exe name (e.g. notepad.exe) or web domain (e.g. example.com)." },
         "appVersion": { "type": "string", "maxLength": 100 },
-        "labels": { "type": "array", "items": { "$ref": "#/$defs/label" } }
+        "labels": { "type": "array", "items": { "$ref": "#/$defs/label" } },
+        "game": { "$ref": "#/$defs/game" }
+      }
+    },
+    "game": {
+      "type": "object",
+      "required": ["version"],
+      "description": "Game mode (optional, Android): labels on places of the screen, for games and screens without controls. Unknown fields inside are allowed; a reader ignores a section whose version is higher than it knows.",
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "screens": { "type": "array", "items": { "$ref": "#/$defs/gameScreen" } },
+        "regions": { "type": "array", "items": { "$ref": "#/$defs/region" } }
+      }
+    },
+    "gameScreen": {
+      "type": "object",
+      "required": ["id", "hash"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "hash": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "64-bit dHash of a 9x8 grey thumbnail of the screen, in hex." },
+        "name": { "type": "string" },
+        "orientation": { "enum": ["portrait", "landscape"] }
+      }
+    },
+    "region": {
+      "type": "object",
+      "required": ["id", "x", "y", "w", "h", "label"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "screen": { "type": "string", "description": "id of a screen of this section; absent = every screen of the game." },
+        "x": { "type": "number", "minimum": 0, "maximum": 1 },
+        "y": { "type": "number", "minimum": 0, "maximum": 1 },
+        "w": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "h": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "orientation": { "enum": ["portrait", "landscape"] },
+        "label": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "hint": { "type": "string", "maxLength": 1000 },
+        "role": { "type": "string", "maxLength": 100 },
+        "drag": {
+          "type": "object",
+          "required": ["directions", "durationMs"],
+          "properties": {
+            "directions": { "type": "array", "minItems": 1, "maxItems": 4, "items": { "enum": ["up", "down", "left", "right"] } },
+            "durationMs": { "type": "number", "minimum": 50, "maximum": 10000 },
+            "distance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+          }
+        }
       }
     },
     "label": {

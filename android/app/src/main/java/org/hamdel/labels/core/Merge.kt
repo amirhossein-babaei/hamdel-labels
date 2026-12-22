@@ -19,6 +19,10 @@ data class MergeResult(
     val kept: Int,
     val both: Int,
     val duplicates: Int,
+    /** Game mode: labels on screen positions added / skipped because mine differ / exact duplicates. */
+    val regionsAdded: Int = 0,
+    val regionsKept: Int = 0,
+    val regionsDuplicate: Int = 0,
 )
 
 object Merger {
@@ -43,10 +47,16 @@ object Merger {
      */
     fun merge(mine: Pack, theirs: Pack, choose: (Conflict) -> Resolution = { Resolution.KEEP_MINE }): MergeResult {
         var added = 0; var replaced = 0; var kept = 0; var both = 0; var dups = 0
+        var rAdded = 0; var rKept = 0; var rDups = 0
         val targets = mine.targets.map { it.copy(labels = it.labels.toMutableList()) }.toMutableList()
         for (tt in theirs.targets) {
             var idx = targets.indexOfFirst { it.platform == tt.platform && normApp(it.platform, it.app) == normApp(tt.platform, tt.app) }
             if (idx < 0) { targets += Target(tt.platform, tt.app, tt.appVersion, mutableListOf()); idx = targets.size - 1 }
+            tt.game?.let { g ->
+                val (merged, a, kd) = GameSection.merge(targets[idx].game, g)
+                targets[idx] = targets[idx].copy(game = merged.takeUnless { it.isEmpty })
+                rAdded += a; rKept += kd.first; rDups += kd.second
+            }
             val labels = targets[idx].labels as MutableList<Label>
             for (tl in tt.labels) {
                 val ei = labels.indexOfFirst { it.matchKey == tl.matchKey }
@@ -61,6 +71,6 @@ object Merger {
             }
         }
         val pack = Pack(mine.info.copy(updated = nowIso()), targets.map { it.copy(labels = it.labels.toList()) })
-        return MergeResult(pack, added, replaced, kept, both, dups)
+        return MergeResult(pack, added, replaced, kept, both, dups, rAdded, rKept, rDups)
     }
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Game mode: extra actions in the screen reader's actions menu. -->
+    <item name="game_action_swipe_up" type="id" />
+    <item name="game_action_swipe_down" type="id" />
+    <item name="game_action_swipe_left" type="id" />
+    <item name="game_action_swipe_right" type="id" />
+    <item name="game_action_hold" type="id" />
+    <item name="game_action_read_screen" type="id" />
+    <item name="game_action_cancel_grid" type="id" />
+    <item name="game_action_zoom" type="id" />
+</resources>

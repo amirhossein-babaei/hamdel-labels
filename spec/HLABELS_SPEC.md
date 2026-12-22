@@ -56,6 +56,18 @@
 
 برچسب‌های تکراری کاملاً یکسان بی‌صدا یکی می‌شوند.
 
+## بخش بازی (game) — برچسب روی جای صفحه (اختیاری، اندروید)
+
+هر هدف می‌تواند یک بخش اختیاری `game` داشته باشد (حالت بازی، اولین بار بعد از نسخه‌ی 0.1.2). این بخش برای بازی‌ها و صفحه‌هایی است که هیچ کنترلی به صفحه‌خوان نشان نمی‌دهند: برچسب به جای یک کنترل، روی یک «جای صفحه» است.
+
+- `version` (الزامی): نسخه‌ی این بخش؛ اکنون `1`. خواننده‌ای که نسخه‌ی بزرگ‌تری ببیند، کل بخش را نادیده می‌گیرد (خطا نمی‌دهد).
+- `screens`: فهرست صفحه‌های بازی. هر صفحه: `id` (الزامی، یکتا در همین بخش)، `hash` (الزامی، ۱۶ رقم هگز کوچک: dHash ۶۴ بیتی یک تصویر خاکستری ۹ در ۸ از صفحه)، `name` (اختیاری)، `orientation` (اختیاری: `portrait` یا `landscape`).
+- `regions`: فهرست برچسب‌های مکانی. هر برچسب: `id` (الزامی)، `x`، `y`، `w`، `h` (الزامی؛ کسری از عرض و ارتفاع کل صفحه در همان جهت، بین ۰ و ۱، گوشه‌ی بالا چپ و اندازه، بیرون نزند)، `label` (الزامی)، `hint`، `role`، `screen` (اختیاری: `id` یکی از `screens`؛ نبودنش یعنی روی همه‌ی صفحه‌های بازی)، `orientation` (اختیاری؛ اگر باشد فقط در همان جهت اعمال می‌شود)، `drag` (اختیاری، برای دسته و لغزنده: `directions` فهرستی از `up`، `down`، `left`، `right`؛ `durationMs` از ۵۰ تا ۱۰۰۰۰؛ `distance` اختیاری، کسری از ضلع کوچک‌تر صفحه، پیش‌فرض ۰٫۱۵).
+- فیلدهای ناشناخته داخل بخش `game` نادیده گرفته می‌شوند تا نسخه‌های بعدی بتوانند چیزی اضافه کنند. بیرون از این بخش، قواعد نسخه‌ی ۱ تغییری نکرده است.
+- تطبیق صفحه: dHash صفحه‌ی فعلی با `hash` صفحه‌های همان جهت مقایسه می‌شود؛ نزدیک‌ترین صفحه با فاصله‌ی همینگ حداکثر ۱۰ بیت برنده است.
+- ادغام: صفحه‌هایی که `hash` و `orientation` برابر دارند یکی‌اند؛ اگر `id` صفحه‌ی وارداتی تکراری باشد، شناسه‌ی تازه می‌گیرد. برچسب مکانی با همان جا (تفاوت هر عدد حداکثر ۰٫۰۱) روی همان صفحه، اگر متنش یکی باشد تکراری است و اگر فرق کند، مال شما می‌ماند.
+- سازگاری: فایلی که بخش `game` ندارد دقیقاً مثل قبل است. برنامه‌های 0.1.2 و قبل‌تر، افزونه‌ی NVDA و افزونه‌ی مرورگر فعلی فیلد ناشناخته را نمی‌پذیرند، پس فایلی را که بخش `game` دارد وارد نمی‌کنند (بدون هیچ تغییری در برچسب‌ها، با پیام «فیلد ناشناخته game»). برای هم‌رسانی با آن‌ها، از خروجیِ برنامه‌ای بدون برچسب بازی استفاده کنید.
+
 ## خروجی گرفتن
 
 - خروجی کامل: همه‌ی هدف‌ها در یک فایل.
@@ -113,6 +125,18 @@ A `.hlabels` file is UTF-8 JSON. Each file is a *label pack*: names that people 
 ## Merging on import
 
 Two labels refer to the same control when platform, app and all `match` fields are equal. If their label text differs, the user chooses: **keep mine**, **take theirs**, or **keep both** (both entries stay; mine is first and is the one spoken; the other is visible in the editor). Exact duplicates are merged silently.
+
+## Game section (labels on screen places; optional, Android)
+
+A target may carry an optional `game` object (Game mode, first released after 0.1.2). It is for games and screens that show the screen reader no controls: a label is tied to a *place on the screen* instead of a control.
+
+- `version` (required): version of this section, now `1`. A reader that sees a higher version ignores the whole section (no error).
+- `screens`: game screens. Each has `id` (required, unique in this section), `hash` (required, 16 lowercase hex digits: the 64-bit dHash of a 9 x 8 grey thumbnail of the screen), `name` (optional), `orientation` (optional, `portrait` or `landscape`).
+- `regions`: region labels. Each has `id` (required), `x`, `y`, `w`, `h` (required; fractions 0..1 of the whole screen's width/height in that orientation: top-left corner and size, inside the screen), `label` (required), `hint`, `role`, `screen` (optional `id` from `screens`; absent = every screen of the game), `orientation` (optional; applies only in that orientation), `drag` (optional, for joysticks and sliders: `directions` a list of `up`, `down`, `left`, `right`; `durationMs` 50..10000; optional `distance` as a fraction of the shorter screen side, default 0.15).
+- Unknown fields inside `game` are ignored, so later versions can add things. Outside it, the version 1 rules are unchanged.
+- Screen matching: the dHash of the current screen is compared with the `hash` of the screens of the same orientation; the closest one within a Hamming distance of 10 bits wins.
+- Merging: screens with equal `hash` and `orientation` are the same screen; an imported screen whose `id` is taken gets a new one. A region at the same place (each number within 0.01) on the same screen is a duplicate when its text is equal; when it differs, yours is kept.
+- Compatibility: a file without `game` is exactly as before. Apps 0.1.2 and earlier, and the current NVDA add-on and browser extension, reject unknown fields, so they do not import a file that has a `game` section (they change nothing and report the unknown field). To share with them, export an app that has no game labels.
 
 ## Export
 

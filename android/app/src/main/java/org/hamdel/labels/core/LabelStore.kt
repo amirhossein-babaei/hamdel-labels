@@ -13,11 +13,13 @@ import java.io.File
  *    the last good copy (.bak) is restored.
  */
 object StorageMigrations {
-    const val CURRENT = 1
+    const val CURRENT = 2
 
     /** Migration from version (index + 1) to (index + 2). Add new steps at the end, never edit old ones. */
     private val steps: List<(String) -> String> = listOf(
-        // Example for the future: { text -> /* turn v1 text into v2 text */ text },
+        // 1 -> 2 (Game mode): targets may now carry an optional "game" section. Every version-1 file is already
+        // a valid version-2 file, so the text is kept exactly as it is (nothing is rewritten or dropped).
+        { text -> text },
     )
 
     /** Bring [text] stored with [fromVersion] up to [CURRENT]. A newer-than-known version is left untouched. */

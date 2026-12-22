@@ -41,3 +41,29 @@ class LabelTileService : TileService() {
         }
     }
 }
+
+/**
+ * Quick Settings tile "Read the screen" (game mode): on-device text recognition of what is on screen.
+ * The panel is closed first, so the screenshot shows the app and not the tile.
+ */
+class ReadScreenTileService : TileService() {
+    override fun onStartListening() {
+        qsTile?.let {
+            it.state = if (LabelService.isRunning && Build.VERSION.SDK_INT >= 30) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE
+            it.updateTile()
+        }
+    }
+
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    override fun onClick() {
+        val s = LabelService.instance
+        if (s != null) { s.game.readScreenFromTile(); return }
+        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= 34) {
+            startActivityAndCollapse(PendingIntent.getActivity(this, 3, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
+    }
+}

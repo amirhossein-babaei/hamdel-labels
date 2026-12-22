@@ -21,6 +21,11 @@ val appVersionCode = appVersionName.split(".").map { it.toInt() }.let { (ma, mi,
     ma * 10000 + mi * 100 + pa
 }
 
+// Game mode "Read the screen": no text recognizer in the default (free, offline-only) build.
+// -PhamdelOcr=mlkit adds Google ML Kit text recognition (bundled model, offline, Latin script only; not free
+// software, so not for F-Droid-style builds) from src/ocrMlkit. See README.
+val ocrEngine = (project.findProperty("hamdelOcr") as String?) ?: "none"
+
 // The GitHub repository (owner/name), from the single project config file at the repository root.
 @Suppress("UNCHECKED_CAST")
 val projectRepo: String = (groovy.json.JsonSlurper().parse(rootProject.file("../project.json")) as Map<String, Any>)["repo"] as String
@@ -83,6 +88,7 @@ val copyReleaseNotes = tasks.register<Copy>("copyReleaseNotes") {
     into(File(notesOut, "release-notes"))
 }
 android.sourceSets.getByName("main").assets.srcDir(notesOut)
+if (ocrEngine == "mlkit") android.sourceSets.getByName("main").java.srcDir("src/ocrMlkit/java")
 tasks.named("preBuild") { dependsOn(copyReleaseNotes) }
 
 // Robolectric normally downloads its Android jars. On machines without direct internet, put them in a folder
@@ -100,6 +106,7 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.activity:activity-ktx:1.9.3")
+    if (ocrEngine == "mlkit") implementation("com.google.mlkit:text-recognition:16.0.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

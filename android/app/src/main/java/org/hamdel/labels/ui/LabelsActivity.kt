@@ -35,6 +35,8 @@ class LabelsActivity : BaseActivity() {
     private sealed class Row {
         data class Header(val platform: String, val app: String, val title: String, val count: Int) : Row()
         data class Item(val platform: String, val app: String, val label: Label) : Row()
+        /** Game mode: a label on a screen position. */
+        data class Region(val app: String, val region: org.hamdel.labels.core.RegionLabel, val screenName: String?) : Row()
     }
 
     private val adapter = Adapter()
@@ -66,9 +68,12 @@ class LabelsActivity : BaseActivity() {
             val title = if (t.platform == "android") Ui.appLabel(this, t.app) else t.app
             val items = t.labels.filter { q.isEmpty() || it.label.lowercase().contains(q) || title.lowercase().contains(q) ||
                     t.app.lowercase().contains(q) || (it.hint?.lowercase()?.contains(q) == true) }
-            if (items.isEmpty()) continue
-            rows += Row.Header(t.platform, t.app, title, items.size)
+            val regions = t.game?.regions.orEmpty().filter { q.isEmpty() || it.label.lowercase().contains(q) || title.lowercase().contains(q) ||
+                    t.app.lowercase().contains(q) || (it.hint?.lowercase()?.contains(q) == true) }
+            if (items.isEmpty() && regions.isEmpty()) continue
+            rows += Row.Header(t.platform, t.app, title, items.size + regions.size)
             items.forEach { rows += Row.Item(t.platform, t.app, it) }
+            regions.forEach { r -> rows += Row.Region(t.app, r, t.game?.screen(r.screen)?.let { it.name ?: getString(R.string.game_screen_unnamed) }) }
         }
         adapter.rows = rows
         adapter.notifyDataSetChanged()
@@ -108,6 +113,20 @@ class LabelsActivity : BaseActivity() {
             .show()
     }
 
+    private fun deleteRegion(row: Row.Region) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.delete_label)
+            .setMessage(getString(R.string.delete_confirm, row.region.label))
+            .setPositiveButton(R.string.delete) { _, _ ->
+                LabelStore.get(this).update { p ->
+                    p.withGame("android", row.app, (p.target("android", row.app)?.game ?: org.hamdel.labels.core.GameSection()).removeRegion(row.region.id))
+                }
+                Ui.notify(findViewById(R.id.list), getString(R.string.deleted_label, row.region.label))
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     private inner class Adapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         var rows: List<Row> = emptyList()
         override fun getItemCount() = rows.size
@@ -125,6 +144,27 @@ class LabelsActivity : BaseActivity() {
                     val t = v.findViewById<TextView>(R.id.header_title)
                     t.text = getString(R.string.app_header, r.title, r.count.toString())
                     Ui.heading(t)
+                }
+                is Row.Region -> {
+                    val g = r.region
+                    v.findViewById<TextView>(R.id.label_text).text = g.label
+                    val sub = listOfNotNull(
+                        getString(R.string.region_row_place, (((g.x + g.w / 2) * 100).toInt()).toString(), (((g.y + g.h / 2) * 100).toInt()).toString()),
+                        r.screenName?.let { getString(R.string.region_row_screen, it) } ?: getString(R.string.region_row_every_screen),
+                        g.hint,
+                    ).joinToString(" · ")
+                    v.findViewById<TextView>(R.id.label_sub).apply { text = sub; visibility = View.VISIBLE }
+                    v.findViewById<MaterialButton>(R.id.btn_edit).apply {
+                        contentDescription = getString(R.string.edit_named, g.label)
+                        setOnClickListener {
+                            startActivity(GameActivity.nameIntent(this@LabelsActivity, r.app, doubleArrayOf(g.x, g.y, g.w, g.h),
+                                g.orientation ?: "portrait", null, g.screen, g.id))
+                        }
+                    }
+                    v.findViewById<MaterialButton>(R.id.btn_delete).apply {
+                        contentDescription = getString(R.string.delete_named, g.label)
+                        setOnClickListener { deleteRegion(r) }
+                    }
                 }
                 is Row.Item -> {
                     val review = reviewReason(this@LabelsActivity, r.platform, r.app, r.label)

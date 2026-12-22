@@ -7,12 +7,17 @@
   flagIncludeNotImportantViews is deliberately NOT set: it changes the window tree, so the position
   (indexPath) of every label saved by 0.1.0 would shift and those labels would stop matching.
   The screen reader only ever focuses "important" views, which are all visible without it.
+  Game mode: canPerformGestures sends the tap / long press / swipe of a game label to the game (only when the user
+  double taps a label or picks one of its actions); canTakeScreenshot (Android 11+) recognises the game screen from
+  a 64-bit fingerprint of a tiny screenshot, and reads its text on demand. Both are used only while game mode is on.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeViewAccessibilityFocused|typeViewFocused|typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled|typeWindowsChanged|typeTouchExplorationGestureStart"
     android:accessibilityFeedbackType="feedbackSpoken|feedbackHaptic"
     android:accessibilityFlags="flagReportViewIds|flagRequestAccessibilityButton|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
+    android:canPerformGestures="true"
+    android:canTakeScreenshot="true"
     android:notificationTimeout="50"
     android:description="@string/service_description"
     android:summary="@string/service_summary"

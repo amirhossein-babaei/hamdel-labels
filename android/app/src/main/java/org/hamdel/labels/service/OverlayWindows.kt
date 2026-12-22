@@ -27,6 +27,8 @@ class LabelOverlayView(context: Context, spec: OverlaySpec, private val cb: Call
         fun onOverlayLongClick(spec: OverlaySpec): Boolean
         fun onOverlayFocused(spec: OverlaySpec)
         fun onOverlayUnfocused(spec: OverlaySpec)
+        /** One of the spec's [OverlaySpec.customActions] was chosen in the screen reader's actions menu. */
+        fun onOverlayCustomAction(spec: OverlaySpec, actionId: Int): Boolean = false
     }
 
     var spec: OverlaySpec = spec
@@ -59,9 +61,12 @@ class LabelOverlayView(context: Context, spec: OverlaySpec, private val cb: Call
                     info.isLongClickable = false
                     info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK)
                 }
+                for (a in s.customActions) info.addAction(AccessibilityNodeInfo.AccessibilityAction(a.id, a.label))
             }
 
             override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+                val s = this@LabelOverlayView.spec
+                if (s.customActions.any { it.id == action }) return cb.onOverlayCustomAction(s, action)
                 val r = super.performAccessibilityAction(host, action, args)
                 when (action) {
                     AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> cb.onOverlayFocused(this@LabelOverlayView.spec)
@@ -101,6 +106,13 @@ class WindowOverlayHost(private val context: Context, private val cb: LabelOverl
 
     override fun focus(handle: Any): Boolean =
         (handle as View).performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+
+    override fun setTouchable(handle: Any, touchable: Boolean) {
+        val v = handle as LabelOverlayView
+        val lp = params(v.spec)
+        if (!touchable) lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        try { wm.updateViewLayout(v, lp) } catch (_: Exception) { }
+    }
 
     companion object {
         /** Window exactly over [OverlaySpec.box], in screen pixels; touches outside it go to the app below. */

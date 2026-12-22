@@ -30,6 +30,8 @@ jobs:
           KEY_ALIAS: ${{ secrets.HAMDEL_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.HAMDEL_KEY_PASSWORD }}
         run: |
+          # A fork or a pull request check has no signing secrets: build unsigned (nothing is published then).
+          if [ -z "$KS_B64" ]; then echo "No signing secrets: the APK is built unsigned."; exit 0; fi
           mkdir -p "$RUNNER_TEMP/keys"
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/keys/release.jks"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
