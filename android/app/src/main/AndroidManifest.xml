@@ -77,6 +77,9 @@
         <activity android:name=".ui.AboutActivity" android:label="@string/about" android:parentActivityName=".ui.MainActivity" />
         <activity android:name=".ui.WhatsNewActivity" android:label="@string/whats_new_title" android:parentActivityName=".ui.MainActivity" />
         <activity android:name=".ui.DisclosureActivity" android:label="@string/privacy" android:parentActivityName=".ui.MainActivity" />
+        <activity android:name=".ui.GameActivity" android:label="@string/game_menu_title"
+            android:theme="@style/Theme.Hamdel.Dialog" android:excludeFromRecents="true"
+            android:taskAffinity="org.hamdel.labels.dialog" android:windowSoftInputMode="stateHidden|adjustResize" />
         <activity android:name=".ui.LabelDialogActivity" android:label="@string/dialog_title"
             android:theme="@style/Theme.Hamdel.Dialog" android:excludeFromRecents="true"
             android:taskAffinity="org.hamdel.labels.dialog" android:windowSoftInputMode="stateVisible|adjustResize" />
@@ -92,6 +95,14 @@
 
         <service android:name=".service.LabelTileService" android:exported="true"
             android:icon="@drawable/ic_label" android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service android:name=".service.ReadScreenTileService" android:exported="true"
+            android:icon="@drawable/ic_label" android:label="@string/tile_read_screen"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

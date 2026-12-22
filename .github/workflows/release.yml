@@ -15,10 +15,12 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - uses: android-actions/setup-android@v3
+        # The obsolete "tools" package (in the action's default list) no longer exists on current runners.
+        with: { packages: "platform-tools" }
       - uses: actions/setup-node@v4
         with: { node-version: "20" }
       - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
+        with: { python-version: "3.12" } # tools/gen_site.py uses 3.12 f-string syntax
       - name: Install test tools
         run: |
           npm ci
@@ -30,6 +32,8 @@ jobs:
           KEY_ALIAS: ${{ secrets.HAMDEL_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.HAMDEL_KEY_PASSWORD }}
         run: |
+          # A fork or a pull request check has no signing secrets: build unsigned (nothing is published then).
+          if [ -z "$KS_B64" ]; then echo "No signing secrets: the APK is built unsigned."; exit 0; fi
           mkdir -p "$RUNNER_TEMP/keys"
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/keys/release.jks"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \

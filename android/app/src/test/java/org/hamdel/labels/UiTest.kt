@@ -170,6 +170,63 @@ class UiTest {
         }
     }
 
+    // ---------- game mode ----------
+    @Test fun gameMenuIsAccessible() {
+        val i = org.hamdel.labels.ui.GameActivity.menuIntent(ctx, "com.example.game", "8f3a01c2d4e5b6a7", "landscape", null, null)
+        ActivityScenario.launch<org.hamdel.labels.ui.GameActivity>(i).onActivity { a ->
+            assertEquals(View.VISIBLE, a.findViewById<View>(R.id.btn_place).visibility)
+            assertEquals(View.GONE, a.findViewById<View>(R.id.btn_edit_focused).visibility)
+            assertAccessible(a)
+            // "Game mode for this app"
+            a.findViewById<CompoundButton>(R.id.sw_game_app).isChecked = true
+        }
+        assertTrue("com.example.game" in org.hamdel.labels.core.Prefs(ctx).gameApps)
+    }
+
+    @Test fun namingAPlaceSavesARegionLabelOnThisScreen() {
+        val box = doubleArrayOf(0.4, 0.8, 0.2, 0.1)
+        val i = org.hamdel.labels.ui.GameActivity.nameIntent(ctx, "com.example.game", box, "landscape", "8f3a01c2d4e5b6a7", null, null)
+        ActivityScenario.launch<org.hamdel.labels.ui.GameActivity>(i).onActivity { a ->
+            assertAccessible(a)
+            a.findViewById<Button>(R.id.btn_region_save).performClick()   // empty name: nothing saved
+            assertEquals(0, LabelStore.get(ctx).pack.regionCount)
+            a.findViewById<EditText>(R.id.input_region_label).setText("شروع بازی")
+            a.findViewById<EditText>(R.id.input_screen_name).setText("منوی اصلی")
+            a.findViewById<CompoundButton>(R.id.cb_joystick).isChecked = true
+            a.findViewById<Button>(R.id.btn_region_save).performClick()
+        }
+        val g = LabelStore.get(ctx).pack.target("android", "com.example.game")!!.game!!
+        val r = g.regions.single()
+        assertEquals("شروع بازی", r.label)
+        assertEquals(0.4, r.x, 1e-9); assertEquals(0.1, r.h, 1e-9)
+        assertEquals("landscape", r.orientation)
+        assertEquals(org.hamdel.labels.core.Drag(org.hamdel.labels.core.Drag.DIRECTIONS, 800), r.drag)
+        val screen = g.screen(r.screen)!!
+        assertEquals("8f3a01c2d4e5b6a7", screen.hash)
+        assertEquals("منوی اصلی", screen.name)
+        // Edit it from "My labels" and delete it: the screen goes too.
+        val e = org.hamdel.labels.ui.GameActivity.nameIntent(ctx, "com.example.game", box, "landscape", null, r.screen, r.id)
+        ActivityScenario.launch<org.hamdel.labels.ui.GameActivity>(e).onActivity { a ->
+            assertEquals("شروع بازی", a.findViewById<EditText>(R.id.input_region_label).text.toString())
+            assertEquals(View.VISIBLE, a.findViewById<View>(R.id.btn_region_delete).visibility)
+            assertAccessible(a)
+            a.findViewById<Button>(R.id.btn_region_delete).performClick()
+        }
+        assertTrue(LabelStore.get(ctx).pack.targets.isEmpty())
+    }
+
+    @Test fun labelsListShowsRegionLabels() {
+        LabelStore.get(ctx).update { it.withGame("android", "com.example.game", org.hamdel.labels.core.GameSection(
+            regions = listOf(org.hamdel.labels.core.RegionLabel("r1", 0.4, 0.8, 0.2, 0.1, "شلیک")))) }
+        ActivityScenario.launch(LabelsActivity::class.java).onActivity { a ->
+            val list = a.findViewById<RecyclerView>(R.id.list)
+            list.measure(0, 0); list.layout(0, 0, 1000, 2000)
+            assertEquals(2, list.adapter!!.itemCount)
+            assertTrue(list.getChildAt(1).findViewById<Button>(R.id.btn_edit).contentDescription.contains("شلیک"))
+            assertAccessible(a)
+        }
+    }
+
     @Test fun aboutCopiesChannelLink() {
         ActivityScenario.launch(AboutActivity::class.java).onActivity { a ->
             a.findViewById<Button>(R.id.btn_copy_link).performClick()
