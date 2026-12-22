@@ -26,9 +26,18 @@ import org.hamdel.labels.core.RegionLabel
  * not told where the finger is (the game's single surface is all TalkBack reports). A grid of real elements works
  * the same with touch exploration and with swipes, on every Android version.
  */
-class GridLayer(private val context: Context, private val screen: Box, private val listener: Listener) {
+class GridLayer(
+    private val context: Context,
+    private val screen: Box,
+    private val listener: Listener,
+    /** Tap mode ("Screen grid" of the automatic layer): double tap = tap the game in that cell; labeling is in the actions menu. */
+    private val tapMode: Boolean = false,
+) {
     interface Listener {
+        /** Label this place. */
         fun onCellChosen(box: Box)
+        /** Tap mode: tap the game in the middle of this cell (the grid stays). */
+        fun onCellTap(box: Box) {}
         fun onGridClosed()
         fun gridString(id: Int, vararg args: Any): String
         /** "top left" ... "bottom right", in the app's language. */
@@ -83,7 +92,7 @@ class GridLayer(private val context: Context, private val screen: Box, private v
         v.contentDescription = name
         v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         v.isFocusable = true
-        v.setOnClickListener { listener.onCellChosen(box) }
+        v.setOnClickListener { restartTimeout(); if (tapMode) listener.onCellTap(box) else listener.onCellChosen(box) }
         if (canZoom) v.setOnLongClickListener { zoom(box); true }
         v.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -91,6 +100,7 @@ class GridLayer(private val context: Context, private val screen: Box, private v
                 info.className = "android.widget.Button"
                 info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.game_action_cancel_grid, listener.gridString(R.string.grid_cancel)))
                 if (canZoom) info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.game_action_zoom, listener.gridString(R.string.grid_zoom)))
+                if (tapMode) info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.game_action_label_here, listener.gridString(R.string.grid_label_here)))
             }
 
             override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
@@ -98,6 +108,7 @@ class GridLayer(private val context: Context, private val screen: Box, private v
                 return when (action) {
                     R.id.game_action_cancel_grid -> { listener.onGridClosed(); true }
                     R.id.game_action_zoom -> { if (canZoom) zoom(box); canZoom }
+                    R.id.game_action_label_here -> { listener.onCellChosen(box); true }
                     else -> super.performAccessibilityAction(host, action, args)
                 }
             }
@@ -106,6 +117,15 @@ class GridLayer(private val context: Context, private val screen: Box, private v
     }
 
     private fun restartTimeout() { handler.removeCallbacks(timeout); handler.postDelayed(timeout, TIMEOUT_MS) }
+
+    /** Let touches through (false) while a tap is sent to the game under the grid, then take them again. */
+    fun setTouchable(touchable: Boolean) {
+        val r = root ?: return
+        val lp = r.layoutParams as? WindowManager.LayoutParams ?: return
+        lp.flags = if (touchable) lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            else lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        try { wm.updateViewLayout(r, lp) } catch (_: Exception) { }
+    }
 
     fun hide() {
         handler.removeCallbacksAndMessages(null)
@@ -122,7 +142,7 @@ class GridLayer(private val context: Context, private val screen: Box, private v
         )
         lp.gravity = Gravity.TOP or Gravity.LEFT
         lp.x = screen.left; lp.y = screen.top
-        lp.title = "Hamdel Labels game grid"
+        lp.title = if (tapMode) "Hamdel Labels screen grid" else "Hamdel Labels game grid"
         if (Build.VERSION.SDK_INT >= 30) lp.fitInsetsTypes = 0
         if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         return lp

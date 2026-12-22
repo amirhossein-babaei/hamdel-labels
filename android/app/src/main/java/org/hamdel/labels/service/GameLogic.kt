@@ -69,30 +69,57 @@ data class NodeSummary(
     val visible: Boolean = true,
     val hasText: Boolean = false,
     val actionable: Boolean = false,
+    /** The node's own text or content description (to spot placeholders such as Unity's "Game view"). */
+    val label: String? = null,
+    /** -1 = not known. */
+    val childCount: Int = -1,
 )
 
 object GameDetector {
     /** Classes that draw a whole game themselves: Unity (old and new), OpenGL / Vulkan surfaces, Unreal and others. */
     private val SURFACE_HINTS = listOf("SurfaceView", "GLSurfaceView", "TextureView", "UnityPlayer", "unity3d", "UnrealEngine", "GameActivity", "NativeActivity", "Cocos2dx", "GodotView")
+
+    /**
+     * Names game engines give their one drawing surface. Unity sets the content description "Game view" on its
+     * player view, so TalkBack says "Game view" and nothing else: that is a placeholder, not something to read.
+     */
+    private val PLACEHOLDER_LABELS = setOf("game view", "gameview", "unity game view", "unityplayer", "surfaceview", "game", "godot", "cocos2dxglsurfaceview")
     const val MIN_COVER = 0.6
+    /** A single node without children drawn over this much of the screen is a canvas (a game, not a control). */
+    const val MIN_LEAF_COVER = 0.8
     const val MAX_OTHER_READABLE = 2
 
     fun isSurface(className: String?): Boolean = className != null && SURFACE_HINTS.any { className.contains(it) }
 
+    fun isPlaceholderLabel(label: CharSequence?): Boolean =
+        label != null && label.toString().trim().lowercase(java.util.Locale.ROOT) in PLACEHOLDER_LABELS
+
+    private fun covers(b: Box, screen: Box, fraction: Double) = b.intersect(screen).area >= screen.area * fraction
+
+    /**
+     * A node that is the game's drawing surface: a surface class, a node named with an engine placeholder such as
+     * "Game view", or a leaf (no children) drawn over most of the screen. Note: the screen reader usually gets
+     * "android.view.View" as the class of a SurfaceView, so the class alone often cannot tell.
+     */
+    fun isCanvas(n: NodeSummary, screen: Box): Boolean {
+        if (!covers(n.box, screen, MIN_COVER)) return false
+        return isSurface(n.className) || isPlaceholderLabel(n.label) || (n.childCount == 0 && covers(n.box, screen, MIN_LEAF_COVER))
+    }
+
     /**
      * True when this screen gives the screen reader (almost) nothing: no node at all, or one big drawing surface
-     * (SurfaceView, GLSurfaceView, TextureView, UnityPlayer ...) covering most of the screen with at most
-     * [MAX_OTHER_READABLE] other things to read or press. [nodes] are the window's nodes, root first.
+     * (SurfaceView, GLSurfaceView, TextureView, UnityPlayer, a node named "Game view" ...) covering most of the screen
+     * with at most [MAX_OTHER_READABLE] other things to read or press. [nodes] are the window's nodes, root first.
      */
     fun isGameScreen(nodes: List<NodeSummary>, screen: Box): Boolean {
         val visible = nodes.filter { it.visible && !it.box.isEmpty }
         if (visible.isEmpty()) return true // nothing at all for the screen reader
-        fun covers(n: NodeSummary) = n.box.intersect(screen).area >= screen.area * MIN_COVER
-        val readable = visible.filter { it.hasText || it.actionable }
-        val surface = visible.firstOrNull { isSurface(it.className) && covers(it) }
-        if (surface != null) return readable.count { it !== surface } <= MAX_OTHER_READABLE
+        // An engine placeholder such as "Game view" is not something to read.
+        val readable = visible.filter { (it.hasText || it.actionable) && !isPlaceholderLabel(it.label) }
+        val canvas = visible.firstOrNull { isCanvas(it, screen) }
+        if (canvas != null) return readable.count { it !== canvas } <= MAX_OTHER_READABLE
         // A window with nothing to read at all, drawn over most of the screen (e.g. a custom game view).
-        return readable.isEmpty() && covers(visible.first())
+        return readable.isEmpty() && covers(visible.first().box, screen, MIN_COVER)
     }
 }
 
@@ -132,8 +159,8 @@ object PlacementGrid {
             .map { it.first.label }
 }
 
-/** Text found on a screenshot, put in reading order. */
-data class TextBlock(val text: String, val box: Box)
+/** Text found on a screenshot, put in reading order. [confidence] is the recognizer's own (0-100; 100 when it gives none). */
+data class TextBlock(val text: String, val box: Box, val confidence: Float = 100f)
 
 object ReadingOrder {
     /** Persian / Arabic letters (same ranges as the app's voice uses). */

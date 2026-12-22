@@ -21,10 +21,13 @@ val appVersionCode = appVersionName.split(".").map { it.toInt() }.let { (ma, mi,
     ma * 10000 + mi * 100 + pa
 }
 
-// Game mode "Read the screen": no text recognizer in the default (free, offline-only) build.
-// -PhamdelOcr=mlkit adds Google ML Kit text recognition (bundled model, offline, Latin script only; not free
-// software, so not for F-Droid-style builds) from src/ocrMlkit. See README.
-val ocrEngine = (project.findProperty("hamdelOcr") as String?) ?: "none"
+// Game mode text recognition (automatic layer and "Read the screen"), on the phone only:
+//  tesseract (default): Tesseract4Android (Apache-2.0) + the "fast" Persian and English models bundled as assets
+//                       (src/ocrTesseract). Free software, offline, Persian and English.
+//  mlkit: Google ML Kit (bundled model, offline, Latin script only; not free software) from src/ocrMlkit.
+//  none:  no recognizer (smallest APK; place labels and the screen grid still work).
+val ocrEngine = (project.findProperty("hamdelOcr") as String?) ?: "tesseract"
+require(ocrEngine in setOf("tesseract", "mlkit", "none")) { "hamdelOcr must be tesseract, mlkit or none" }
 
 // The GitHub repository (owner/name), from the single project config file at the repository root.
 @Suppress("UNCHECKED_CAST")
@@ -77,7 +80,41 @@ android {
     buildFeatures { viewBinding = false; buildConfig = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
     lint { abortOnError = false }
-    packaging { resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/AL2.0", "META-INF/LGPL2.1") }
+    packaging {
+        resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/AL2.0", "META-INF/LGPL2.1")
+        // Tesseract's native libraries are stored compressed (a smaller download; Android unpacks them on install).
+        jniLibs.useLegacyPackaging = true
+    }
+    if (ocrEngine == "tesseract") {
+        // 64-bit and 32-bit ARM phones, plus x86_64 emulators / Chromebooks (32-bit x86 left out to keep the APK small).
+        defaultConfig.ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+    }
+}
+
+// Tesseract models (game mode OCR), from tesseract-ocr/tessdata_fast at a fixed commit, checked by SHA-256 and
+// bundled as assets/tessdata. A folder with the same files can be given with -PhamdelTessdata=/path (no download).
+val tessdataCommit = "87416418657359cb625c412a48b6e1d6d41c29bd"
+val tessdataFiles = mapOf(
+    "fas.traineddata" to "db1c0a91208aff00d3cf1ed2c1d23f76419afd5f024688b4f71adc3f2ce4a505",
+    "eng.traineddata" to "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+)
+val tessdataOut = layout.buildDirectory.dir("generated/tessdata-assets").get().asFile
+val fetchTessdata = tasks.register("fetchTessdata") {
+    outputs.dir(tessdataOut)
+    val localDir = (project.findProperty("hamdelTessdata") as String?) ?: System.getenv("HAMDEL_TESSDATA")
+    doLast {
+        val dir = File(tessdataOut, "tessdata").apply { mkdirs() }
+        for ((name, sha) in tessdataFiles) {
+            val dest = File(dir, name)
+            fun ok(f: File) = f.isFile && java.security.MessageDigest.getInstance("SHA-256").digest(f.readBytes())
+                .joinToString("") { "%02x".format(it) } == sha
+            if (ok(dest)) continue
+            if (localDir != null) file("$localDir/$name").copyTo(dest, overwrite = true)
+            else java.net.URI("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$tessdataCommit/$name").toURL()
+                .openStream().use { input -> dest.outputStream().use { input.copyTo(it) } }
+            if (!ok(dest)) { dest.delete(); throw GradleException("$name: SHA-256 does not match") }
+        }
+    }
 }
 
 // Release notes of this version, bundled in the APK for the "What's new" screen when GitHub cannot be reached.
@@ -89,7 +126,11 @@ val copyReleaseNotes = tasks.register<Copy>("copyReleaseNotes") {
 }
 android.sourceSets.getByName("main").assets.srcDir(notesOut)
 if (ocrEngine == "mlkit") android.sourceSets.getByName("main").java.srcDir("src/ocrMlkit/java")
-tasks.named("preBuild") { dependsOn(copyReleaseNotes) }
+if (ocrEngine == "tesseract") {
+    android.sourceSets.getByName("main").java.srcDir("src/ocrTesseract/java")
+    android.sourceSets.getByName("main").assets.srcDir(tessdataOut)
+}
+tasks.named("preBuild") { dependsOn(copyReleaseNotes); if (ocrEngine == "tesseract") dependsOn(fetchTessdata) }
 
 // Robolectric normally downloads its Android jars. On machines without direct internet, put them in a folder
 // and set ROBOLECTRIC_DEPS=/that/folder (Robolectric then runs offline).
@@ -107,6 +148,7 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.activity:activity-ktx:1.9.3")
     if (ocrEngine == "mlkit") implementation("com.google.mlkit:text-recognition:16.0.1")
+    if (ocrEngine == "tesseract") implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

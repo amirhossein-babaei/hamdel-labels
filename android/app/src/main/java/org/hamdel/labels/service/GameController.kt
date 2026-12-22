@@ -30,7 +30,12 @@ import java.util.concurrent.Executors
  *    only while game mode is on and the game is in front; the screenshot is reduced to 64 bits in memory and dropped).
  *  - Shows the labels saved on screen positions as transparent overlays the screen reader reads; a double tap sends a
  *    tap gesture to the game at that place, double tap and hold a long press, and the actions menu has swipes and hold.
- *  - "Read the screen": on-device text recognition of a screenshot when the build has a recognizer (see Ocr.kt).
+ *  - The automatic layer (0.1.3): as soon as game mode starts, when the screen changes (dHash) and on request, the
+ *    screenshot is read with on-device text recognition (Tesseract, Persian + English, see Ocr.kt) and each word,
+ *    line or single letter becomes a transparent item at its place (double tap = tap there). The user's own labels win
+ *    where they overlap. A "Screen grid" item is always there (5 x 5 cells, double tap = tap the game there), and
+ *    letter-wheel games get "build a word" (pick letters, then one continuous swipe through them).
+ *  - "Read the screen": the same reading on request, also spoken aloud.
  * Nothing is sent anywhere.
  */
 class GameController(
@@ -52,6 +57,24 @@ class GameController(
     private val recheck = Runnable { service.scheduleScan(0) }
     private var grid: GridLayer? = null
     private var gridRequest: GridRequest? = null
+
+    // ---------- the automatic layer ----------
+    private val ocrWorker = Executors.newSingleThreadExecutor()
+    private val readPolicy = AutoReadPolicy(::now)
+    private val readQueue = ReadQueue()
+    /** Why the queued reading was asked for (a manual request is spoken aloud). */
+    private var queuedReason: Reason? = null
+    private var autoItems: List<AutoItem> = emptyList()
+    private var autoKeys: List<String> = emptyList()
+    private var autoPkg: String? = null
+    /** Focus the first item once the first reading after game mode started is on screen. */
+    private var focusFirstAfterRead = false
+    private val word = WordBuilder()
+    /** "Word building mode": a double tap on an item adds it to the word instead of tapping the game. */
+    private var wordMode = false
+    private val readAfterAction = Runnable { requestRead(Reason.AFTER_ACTION) }
+
+    enum class Reason { FIRST, CHANGE, AFTER_ACTION, MANUAL }
 
     /** The last fingerprint of the game screen, and the orientation it was taken in. */
     var lastHash: Long? = null
@@ -103,6 +126,7 @@ class GameController(
         when (c) {
             is GameModeState.Change.Entered -> {
                 tracker.reset(); lastHash = null; throttle.reset(); clearText(); focused = null
+                resetAuto(); focusFirstAfterRead = true
                 service.say(str(R.string.game_mode_on_for, org.hamdel.labels.ui.Ui.appLabel(service, c.pkg)))
                 handler.removeCallbacks(poll); handler.postDelayed(poll, 300)
             }
@@ -114,7 +138,16 @@ class GameController(
     private fun stopWatching() {
         handler.removeCallbacks(poll); handler.removeCallbacks(recheck)
         tracker.reset(); lastHash = null; clearText(); focused = null
+        resetAuto()
         hideGrid()
+    }
+
+    private fun resetAuto() {
+        handler.removeCallbacks(readAfterAction)
+        readQueue.cancel(); queuedReason = null
+        readPolicy.reset()
+        autoItems = emptyList(); autoKeys = emptyList(); autoPkg = null
+        word.clear(); wordMode = false; focusFirstAfterRead = false
     }
 
     /** A content change in the game: look at the screen again soon (throttled). */
@@ -129,8 +162,9 @@ class GameController(
         while (queue.isNotEmpty() && out.size < 60) {
             val n = queue.removeFirst()
             val r = Rect(); n.getBoundsInScreen(r)
+            val label = n.contentDescription?.toString()?.takeIf { it.isNotBlank() } ?: n.text?.toString()
             out += NodeSummary(n.className?.toString(), Box(r.left, r.top, r.right, r.bottom), n.isVisibleToUser,
-                !n.text.isNullOrBlank() || !n.contentDescription.isNullOrBlank(), n.isClickable || n.isLongClickable)
+                !label.isNullOrBlank(), n.isClickable || n.isLongClickable, label, n.childCount)
             for (i in 0 until n.childCount) n.getChild(i)?.let { queue.addLast(it) }
         }
         return out
@@ -141,7 +175,9 @@ class GameController(
         val blocked = if (w != null) WindowScanner.blockedFor(windows, w.layer, service.packageName) else emptyList()
         val minSide = (MIN_SIDE_DP * service.resources.displayMetrics.density).toInt()
         val out = ArrayList<OverlaySpec>()
-        for ((r, box) in RegionPlanner.place(game(pkg), tracker.current, screen, blocked, minSide)) {
+        val userPlaced = RegionPlanner.place(game(pkg), tracker.current, screen, blocked, minSide)
+        out += controlSpecs(pkg, blocked)
+        for ((r, box) in userPlaced) {
             out += OverlaySpec(
                 key = RegionPlanner.key(pkg, r), desc = RegionPlanner.descriptor(pkg, r), label = r.label,
                 hint = if (prefs.speakHint) r.hint?.takeIf { it.isNotBlank() } else null,
@@ -150,7 +186,8 @@ class GameController(
                 box = box, windowId = -1, prevKey = null, nextKey = null, region = r, customActions = actionsFor(r),
             )
         }
-        if (textBlocks.isNotEmpty() && now() < textUntil) {
+        out += autoSpecs(pkg, userPlaced.map { it.second }, blocked, minSide)
+        if (textBlocks.isNotEmpty() && now() < textUntil && autoItems.isEmpty()) {
             textBlocks.forEachIndexed { i, b ->
                 val place = OverlayGeometry.place(b.box, screen, screen, blocked, minSide, RegionPlanner.MAX_SCREEN_FRACTION) ?: return@forEachIndexed
                 val f = RegionGeometry.normalize(place, screen)
@@ -164,6 +201,61 @@ class GameController(
         return out
     }
 
+    // ---------- the automatic layer: items ----------
+
+    private fun ctlRegion(id: String, box: Box, label: String) = AutoPlanner.region(id, AutoItem(label, box, AutoItem.Kind.WORD), screen)
+
+    /** "Screen grid" (always) and "Submit the word" (while letters are picked), in the top-left corner. */
+    private fun controlSpecs(pkg: String, blocked: List<Box>): List<OverlaySpec> {
+        val side = (CONTROL_DP * service.resources.displayMetrics.density).toInt()
+        val out = ArrayList<OverlaySpec>()
+        ControlPlacement.corner(screen, blocked, side, 0)?.let { box ->
+            val label = str(R.string.auto_grid_item)
+            val actions = listOf(
+                CustomAction(R.id.game_action_read_screen, str(R.string.auto_read_again)),
+                CustomAction(R.id.game_action_word_mode, str(if (wordMode) R.string.word_mode_off else R.string.word_mode_on)),
+            )
+            out += OverlaySpec(KEY_GRID + pkg, RegionPlanner.descriptor(pkg, ctlRegion("ctl-grid", box, label)), label,
+                str(R.string.auto_grid_hint), "android.widget.Button", true, false, false, false, box, -1, null, null,
+                region = ctlRegion("ctl-grid", box, label), customActions = actions)
+        }
+        if (!word.isEmpty) ControlPlacement.corner(screen, blocked, side, 1)?.let { box ->
+            val label = str(R.string.word_submit_item, word.letters.joinToString("، ") { it.letter })
+            val actions = listOf(
+                CustomAction(R.id.game_action_word_remove_last, str(R.string.word_remove_last)),
+                CustomAction(R.id.game_action_word_clear, str(R.string.word_clear)),
+            )
+            out += OverlaySpec(KEY_WORD + pkg, RegionPlanner.descriptor(pkg, ctlRegion("ctl-word", box, label)), label,
+                null, "android.widget.Button", true, false, false, false, box, -1, null, null,
+                region = ctlRegion("ctl-word", box, label), customActions = actions)
+        }
+        return out
+    }
+
+    /** The items found on the last reading, without those the user's own labels cover. */
+    private fun autoSpecs(pkg: String, userBoxes: List<Box>, blocked: List<Box>, minSide: Int): List<OverlaySpec> {
+        if (autoPkg != pkg || autoItems.isEmpty()) return emptyList()
+        val out = ArrayList<OverlaySpec>()
+        val hint = str(R.string.auto_item_hint)
+        autoItems.forEachIndexed { i, a ->
+            if (userBoxes.any { AutoPlanner.overlapsUser(a.box, it) }) return@forEachIndexed
+            val place = OverlayGeometry.place(a.box, screen, screen, blocked, minSide, RegionPlanner.MAX_SCREEN_FRACTION) ?: return@forEachIndexed
+            val key = autoKeys[i]
+            val r = AutoPlanner.region("auto$i", a.copy(box = place), screen)
+            val picked = word.letters.any { it.key == key }
+            val actions = ArrayList<CustomAction>()
+            actions += CustomAction(R.id.game_action_word_add, str(R.string.word_add))
+            if (!word.isEmpty) actions += CustomAction(R.id.game_action_word_submit, str(R.string.word_submit))
+            actions += CustomAction(R.id.game_action_read_screen, str(R.string.auto_read_again))
+            actions += CustomAction(R.id.game_action_open_grid, str(R.string.auto_grid_item))
+            out += OverlaySpec(key, RegionPlanner.descriptor(pkg, r),
+                if (picked) str(R.string.word_picked_label, a.text) else a.text,
+                if (prefs.speakHint) hint else null, "android.widget.Button", true, true, false, false, place, -1, null, null,
+                region = r, customActions = actions)
+        }
+        return out
+    }
+
     private fun actionsFor(r: RegionLabel): List<CustomAction> {
         val out = ArrayList<CustomAction>()
         r.drag?.let { d ->
@@ -171,7 +263,9 @@ class GameController(
             for (dir in d.directions) out += CustomAction(DIRECTION_ACTIONS.getValue(dir), str(R.string.game_swipe_action, str(DIRECTION_NAMES.getValue(dir)), secs))
             out += CustomAction(R.id.game_action_hold, str(R.string.game_hold_action, secs))
         }
-        out += CustomAction(R.id.game_action_read_screen, str(R.string.game_read_screen))
+        out += CustomAction(R.id.game_action_word_add, str(R.string.word_add))
+        if (!word.isEmpty) out += CustomAction(R.id.game_action_word_submit, str(R.string.word_submit))
+        out += CustomAction(R.id.game_action_read_screen, str(R.string.auto_read_again))
         return out
     }
 
@@ -189,7 +283,16 @@ class GameController(
             val hash = bmp?.let { thumbHash(it) }
             handler.post {
                 capturing = false
-                if (hash != null && activePkg == pkg) onHash(pkg, hash)
+                var used = false
+                if (hash != null && activePkg == pkg) {
+                    onHash(pkg, hash)
+                    // The automatic layer: read the screen the first time and whenever it changed and settled.
+                    if (bmp != null && frontPkg == pkg && grid == null && service.screenReaderOn() && readPolicy.onHash(hash)) {
+                        val reason = if (autoItems.isEmpty() && focusFirstAfterRead) Reason.FIRST else Reason.CHANGE
+                        used = startRead(pkg, reason, bmp, hash)
+                    }
+                }
+                if (!used) bmp?.recycle()
                 if (activePkg == pkg) { handler.removeCallbacks(poll); handler.postDelayed(poll, POLL_MS) }
             }
         }
@@ -201,13 +304,14 @@ class GameController(
         try { Api30.shoot(service, worker, done) } catch (_: Throwable) { done(null) }
     }
 
+    /** The fingerprint of a screenshot; the screenshot itself is kept (the caller recycles it or reads it). */
     private fun thumbHash(full: Bitmap): Long? = try {
         val small = Bitmap.createScaledBitmap(full, THUMB_W, THUMB_H, true)
         val px = IntArray(THUMB_W * THUMB_H)
         small.getPixels(px, 0, THUMB_W, 0, 0, THUMB_W, THUMB_H)
         if (small !== full) small.recycle()
         DHash.of(px, THUMB_W, THUMB_H)
-    } catch (_: Throwable) { null } finally { full.recycle() }
+    } catch (_: Throwable) { null }
 
     private fun onHash(pkg: String, hash: Long) {
         lastHash = hash
@@ -233,21 +337,41 @@ class GameController(
 
     fun onRegionFocused(spec: OverlaySpec) {
         val r = spec.region ?: return
-        if (!r.id.startsWith("ocr")) { focused = spec.desc.packageName to r; focusedAt = now() }
+        if (!r.id.startsWith("ocr") && !r.id.startsWith("auto") && !r.id.startsWith("ctl")) { focused = spec.desc.packageName to r; focusedAt = now() }
     }
 
     fun tap(spec: OverlaySpec): Boolean {
+        if (spec.key.startsWith(KEY_GRID)) { startTapGrid(); return true }
+        if (spec.key.startsWith(KEY_WORD)) return submitWord()
+        if (wordMode) return addToWord(spec)
         val (x, y) = RegionGeometry.center(spec.box)
         return gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, TAP_MS)
     }
 
     fun longPress(spec: OverlaySpec): Boolean {
+        if (spec.key.startsWith(KEY_GRID) || spec.key.startsWith(KEY_WORD)) return tap(spec)
         val (x, y) = RegionGeometry.center(spec.box)
         return gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, LONG_PRESS_MS)
     }
 
     fun customAction(spec: OverlaySpec, id: Int): Boolean {
-        if (id == R.id.game_action_read_screen) { readScreen(); return true }
+        when (id) {
+            R.id.game_action_read_screen -> { readScreen(); return true }
+            R.id.game_action_open_grid -> { startTapGrid(); return true }
+            R.id.game_action_word_mode -> {
+                wordMode = !wordMode
+                service.say(str(if (wordMode) R.string.word_mode_is_on else R.string.word_mode_is_off))
+                service.scheduleScan(0); return true
+            }
+            R.id.game_action_word_add -> return addToWord(spec)
+            R.id.game_action_word_submit -> return submitWord()
+            R.id.game_action_word_remove_last -> {
+                val p = word.removeLast()
+                service.say(if (p == null) str(R.string.word_empty) else str(R.string.word_removed, p.letter, word.word))
+                service.scheduleScan(0); return true
+            }
+            R.id.game_action_word_clear -> { word.clear(); service.say(str(R.string.word_cleared)); service.scheduleScan(0); return true }
+        }
         val r = spec.region ?: return false
         val d = r.drag ?: return false
         val c = RegionGeometry.center(spec.box)
@@ -266,7 +390,12 @@ class GameController(
             GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, durationMs.coerceIn(1, GestureDescription.getMaxGestureDuration()))).build()
         } catch (_: Exception) { return false }
         service.overlays.setAllTouchable(false)
-        val restore = Runnable { service.overlays.setAllTouchable(true); onContentChanged() }
+        grid?.setTouchable(false)
+        val restore = Runnable {
+            service.overlays.setAllTouchable(true); grid?.setTouchable(true); onContentChanged()
+            // The game probably answered the touch: read the screen again once it settled.
+            if (grid == null) { handler.removeCallbacks(readAfterAction); handler.postDelayed(readAfterAction, READ_AFTER_ACTION_MS) }
+        }
         handler.postDelayed({
             val cb = object : AccessibilityService.GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) { handler.postDelayed(restore, 150) }
@@ -287,7 +416,8 @@ class GameController(
         if (pkg == service.packageName || !service.logic.isTarget(pkg, null, null, prefs.systemWindowPackages)) return false
         val last = service.lastTarget
         // The user was on a real control of this app: that is what "Label this" names (not a game place).
-        val onControl = last != null && last.packageName == pkg && !GameDetector.isSurface(last.className)
+        val onControl = last != null && last.packageName == pkg && !GameDetector.isSurface(last.className) &&
+            !GameDetector.isPlaceholderLabel(last.contentDescription ?: last.text)
         val noTree = root != null && GameDetector.isGameScreen(summaries(root), screen)
         if (!prefs.gameMode) {
             if (noTree && !onControl) { service.say(str(R.string.game_mode_is_off)); return true }
@@ -320,6 +450,24 @@ class GameController(
         service.scanNow() // takes the region overlays away while the grid is up
         g.show(placed)
         service.say(str(R.string.grid_shown))
+    }
+
+    /** "Screen grid" of the automatic layer: 5 x 5 cells over the game; double tap = tap the game in that cell. */
+    fun startTapGrid() {
+        val pkg = activePkg ?: return
+        hideGrid()
+        gridRequest = GridRequest(pkg, lastHash?.let { DHash.toHex(it) }, RegionGeometry.orientationOf(screen), tracker.current)
+        val placed = RegionPlanner.place(game(pkg), tracker.current, screen, emptyList(), 1)
+        val g = GridLayer(service, screen, this, tapMode = true)
+        grid = g
+        service.scanNow()
+        g.show(placed)
+        service.say(str(R.string.grid_tap_shown))
+    }
+
+    override fun onCellTap(box: Box) {
+        val (x, y) = RegionGeometry.center(box)
+        gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, TAP_MS)
     }
 
     private fun hideGrid() { grid?.hide(); grid = null }
@@ -359,29 +507,128 @@ class GameController(
         handler.postDelayed({ readScreen() }, SHADE_CLOSE_MS)
     }
 
+    /** "Read the screen" / "Read again": read now, show the items, and say what was found. */
     fun readScreen() {
         if (Build.VERSION.SDK_INT < 30) { service.say(str(R.string.ocr_needs_android11)); return }
-        val rec = recognizer ?: TextRecognizers.create(service).also { recognizer = it }
-        if (!rec.available) { service.say(str(R.string.ocr_not_in_build)); return }
-        service.say(str(R.string.ocr_reading))
+        if (!recognizerOrNull().available) { service.say(str(R.string.ocr_not_in_build)); return }
         val pkg = frontPkg
+        if (pkg == null || pkg != activePkg) {
+            // Not in a game: read and speak only (no items to place).
+            requestRead(Reason.MANUAL, speakOnly = true); return
+        }
+        requestRead(Reason.MANUAL)
+    }
+
+    private fun recognizerOrNull(): TextRecognizer = recognizer ?: TextRecognizers.create(service).also { recognizer = it }
+
+    /** Read with a fresh screenshot (for a request, or after the user's action). */
+    private fun requestRead(reason: Reason, speakOnly: Boolean = false) {
+        if (Build.VERSION.SDK_INT < 30) return
+        val pkg = frontPkg ?: return
+        if (!speakOnly && (pkg != activePkg || grid != null)) return
+        if (readQueue.running) {
+            if (queuedReason != Reason.MANUAL) queuedReason = reason
+            readQueue.request(); return
+        }
         shoot { bmp ->
-            if (bmp == null) { handler.post { service.say(str(R.string.ocr_failed)) }; return@shoot }
-            rec.recognize(bmp) { blocks ->
-                handler.post {
-                    bmp.recycle()
-                    when {
-                        blocks == null -> service.say(str(R.string.ocr_failed))
-                        blocks.isEmpty() -> service.say(str(R.string.ocr_none))
-                        else -> {
-                            val sorted = ReadingOrder.sort(blocks)
-                            service.say(sorted.joinToString("\n") { it.text })
-                            if (pkg != null && pkg == activePkg) { textBlocks = sorted; textUntil = now() + TEXT_OVERLAY_MS; service.scheduleScan(0) }
-                        }
-                    }
-                }
+            handler.post {
+                if (bmp == null) { if (reason == Reason.MANUAL) service.say(str(R.string.ocr_failed)); return@post }
+                val hash = thumbHash(bmp)
+                if (!startRead(pkg, reason, bmp, hash, speakOnly)) bmp.recycle()
             }
         }
+    }
+
+    /**
+     * Start reading [bmp] on the OCR thread (it is recycled there). False when nothing was started (no recognizer,
+     * or a reading is running: then this request is done when it ends).
+     */
+    private fun startRead(pkg: String, reason: Reason, bmp: Bitmap, hash: Long?, speakOnly: Boolean = false): Boolean {
+        val rec = recognizerOrNull()
+        if (!rec.available) return false
+        val gen = readQueue.request()
+        if (gen == null) { if (queuedReason != Reason.MANUAL) queuedReason = reason; return false }
+        readPolicy.markRead(hash)
+        if (reason == Reason.FIRST || reason == Reason.MANUAL) service.say(str(R.string.ocr_reading))
+        val shot = screen
+        ocrWorker.execute {
+            // Recognizers may answer later on another thread (ML Kit): wait here, on the OCR thread, for the answer.
+            val latch = java.util.concurrent.CountDownLatch(1)
+            val result = java.util.concurrent.atomic.AtomicReference<List<TextBlock>?>(null)
+            try {
+                rec.recognize(bmp) { result.set(it); latch.countDown() }
+                latch.await(OCR_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+            } catch (_: Throwable) { } finally { bmp.recycle() }
+            val blocks = result.get()
+            handler.post { onRead(pkg, reason, gen, blocks, shot, speakOnly) }
+        }
+        return true
+    }
+
+    private fun onRead(pkg: String, reason: Reason, gen: Int, blocks: List<TextBlock>?, shot: Box, speakOnly: Boolean) {
+        val current = readQueue.finished(gen)
+        if (current && !speakOnly && pkg == activePkg && shot == screen) {
+            val before = autoItems.map { it.text }
+            val minSide = (MIN_SIDE_DP * service.resources.displayMetrics.density).toInt()
+            val items = if (blocks == null) emptyList() else AutoPlanner.plan(blocks, emptyList(), screen, emptyList(), minSide)
+            if (blocks != null) { autoItems = items; autoKeys = AutoPlanner.keys(pkg, items); autoPkg = pkg }
+            service.scanNow()
+            val after = autoItems.map { it.text }
+            when {
+                blocks == null -> if (reason == Reason.MANUAL || reason == Reason.FIRST) service.say(str(R.string.ocr_failed))
+                reason == Reason.MANUAL -> service.say(if (items.isEmpty()) str(R.string.ocr_none) else
+                    str(R.string.auto_found, items.size) + "\n" + items.joinToString("\n") { it.text })
+                reason == Reason.FIRST -> service.say(if (items.isEmpty()) str(R.string.auto_none_first) else str(R.string.auto_found, items.size))
+                prefs.announceGameScreens && ControlPlacement.changedMuch(before, after) && items.isNotEmpty() ->
+                    service.say(str(R.string.auto_new_screen, items.size))
+            }
+            if (reason == Reason.FIRST || focusFirstAfterRead) {
+                focusFirstAfterRead = false
+                // Start the user on the first thing found (instead of the game's single "Game view").
+                autoKeys.firstOrNull()?.let { k -> handler.postDelayed({ service.overlays.focus(k) }, FOCUS_DELAY_MS) }
+            }
+        } else if (current && speakOnly) {
+            when {
+                blocks == null -> service.say(str(R.string.ocr_failed))
+                blocks.isEmpty() -> service.say(str(R.string.ocr_none))
+                else -> service.say(OcrLayout.group(blocks).let { g -> ReadingOrder.sort(g.map { TextBlock(it.text, it.box) }) }.joinToString("\n") { it.text })
+            }
+        }
+        // A request that came while reading: read again now, with a fresh screenshot.
+        if (readQueue.takeAgain()) {
+            val r = queuedReason ?: Reason.CHANGE
+            queuedReason = null
+            requestRead(r)
+        }
+    }
+
+    // ---------- build a word (letter-wheel games) ----------
+
+    private fun addToWord(spec: OverlaySpec): Boolean {
+        val r = spec.region ?: return false
+        val letter = r.label
+        if (!word.add(spec.key, letter, RegionGeometry.center(spec.box))) {
+            service.say(str(R.string.word_already, letter)); return true
+        }
+        service.say(str(R.string.word_added, letter, word.word))
+        service.scheduleScan(0)
+        return true
+    }
+
+    /** One continuous swipe through the picked letters' centres, then a fresh reading of the screen. */
+    private fun submitWord(): Boolean {
+        if (word.isEmpty) { service.say(str(R.string.word_empty)); return true }
+        val pts = WordPath.points(word.letters.map { it.center })
+        val path = Path().apply {
+            moveTo(pts[0].first.toFloat(), pts[0].second.toFloat())
+            for (p in pts.drop(1)) lineTo(p.first.toFloat(), p.second.toFloat())
+        }
+        val text = word.word
+        val ok = gesture(path, WordPath.durationMs(pts, GestureDescription.getMaxGestureDuration()))
+        service.say(str(if (ok) R.string.word_sent else R.string.word_not_sent, text))
+        word.clear()
+        service.scheduleScan(0)
+        return ok
     }
 
     private fun clearText() { if (textBlocks.isNotEmpty()) { textBlocks = emptyList(); service.scheduleScan(0) } }
@@ -389,7 +636,10 @@ class GameController(
     fun release() {
         stopWatching()
         state.reset()
-        recognizer?.close(); recognizer = null
+        val rec = recognizer; recognizer = null
+        // Close the recognizer on its own thread, after a reading that may still run.
+        try { ocrWorker.execute { rec?.close() } } catch (_: Exception) { }
+        ocrWorker.shutdown()
         worker.shutdownNow()
     }
 
@@ -425,6 +675,13 @@ class GameController(
         const val TEXT_OVERLAY_MS = 60_000L
         const val FOCUS_MEMORY_MS = 60_000L
         const val MIN_SIDE_DP = 24
+        /** Size of the "Screen grid" and "Submit the word" items. */
+        const val CONTROL_DP = 48
+        const val READ_AFTER_ACTION_MS = 1500L
+        const val OCR_TIMEOUT_MS = 20_000L
+        const val FOCUS_DELAY_MS = 500L
+        const val KEY_GRID = "ctl|grid|"
+        const val KEY_WORD = "ctl|word|"
 
         val DIRECTION_ACTIONS = mapOf(
             "up" to R.id.game_action_swipe_up, "down" to R.id.game_action_swipe_down,

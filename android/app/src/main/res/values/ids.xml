@@ -9,4 +9,11 @@
     <item name="game_action_read_screen" type="id" />
     <item name="game_action_cancel_grid" type="id" />
     <item name="game_action_zoom" type="id" />
+    <item name="game_action_word_mode" type="id" />
+    <item name="game_action_word_add" type="id" />
+    <item name="game_action_word_submit" type="id" />
+    <item name="game_action_word_remove_last" type="id" />
+    <item name="game_action_word_clear" type="id" />
+    <item name="game_action_open_grid" type="id" />
+    <item name="game_action_label_here" type="id" />
 </resources>

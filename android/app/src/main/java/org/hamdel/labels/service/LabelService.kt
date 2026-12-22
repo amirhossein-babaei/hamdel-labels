@@ -85,7 +85,7 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
         // The app's own voice is created only when the user turned it on.
         speaker = withSpeaker ?: speaker
         overlayHost = withHost ?: overlayHost ?: WindowOverlayHost(this, this)
-        overlays = OverlayManager(overlayHost!!)
+        overlays = OverlayManager(overlayHost!!, maxOverlays = 64)
         announcer = Announcer(this)
         if (this::game.isInitialized) game.release()
         game = GameController(this, prefs, store, handler)
@@ -100,7 +100,7 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
 
     private fun clock() = android.os.SystemClock.elapsedRealtime()
 
-    private fun screenReaderOn(): Boolean = screenReaderOnOverride
+    fun screenReaderOn(): Boolean = screenReaderOnOverride
         ?: (getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager).isTouchExplorationEnabled
 
     /** Overlays are used when the screen reader reads labels (default) and a screen reader is on. */
