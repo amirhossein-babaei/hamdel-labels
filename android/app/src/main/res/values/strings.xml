@@ -232,6 +232,7 @@
     <string name="auto_grid_item">شبکه‌ی صفحه</string>
     <string name="auto_grid_hint">دو بار ضربه: صفحه به ۲۵ خانه تقسیم می‌شود تا هر جای بازی را بزنید</string>
     <string name="auto_read_again">خواندن دوباره‌ی صفحه</string>
+    <string name="auto_read_again_hint">دو بار ضربه: صفحه دوباره خوانده می‌شود و همه‌ی متن‌ها بلند گفته می‌شوند</string>
     <string name="auto_item_hint">خوانده‌شده‌ی خودکار</string>
     <string name="auto_found">%1$d مورد روی صفحه پیدا شد.</string>
     <string name="auto_none_first">متنی روی صفحه پیدا نشد. «شبکه‌ی صفحه» بالای صفحه است.</string>

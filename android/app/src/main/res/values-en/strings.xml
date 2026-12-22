@@ -231,6 +231,7 @@ What\'s new:
     <string name="auto_grid_item">Screen grid</string>
     <string name="auto_grid_hint">Double tap: split the screen into 25 cells to tap any place in the game</string>
     <string name="auto_read_again">Read the screen again</string>
+    <string name="auto_read_again_hint">Double tap: reads the screen again and says everything on it</string>
     <string name="auto_item_hint">read automatically</string>
     <string name="auto_found">%1$d items found on the screen.</string>
     <string name="auto_none_first">No text found on the screen. The screen grid is at the top of the screen.</string>

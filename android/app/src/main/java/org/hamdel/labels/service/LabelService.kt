@@ -222,9 +222,9 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
         val ws = try { windows } catch (_: Exception) { emptyList() }
         val screen = screenBox()
         val ime = imePackage()
-        // Game mode: overlays for labels on screen positions of the game in front (needs a screen reader).
-        val gameSpecs = if (this::game.isInitialized) game.update(ws, screen, screenReaderOn(), ime) else emptyList()
-        if (!overlayMode()) { liveNodes.clear(); overlays.sync(gameSpecs); return }
+        // Game mode: its own layer (one window with every item of the game screen; needs a screen reader).
+        if (this::game.isInitialized) game.update(ws, screen, screenReaderOn(), ime)
+        if (!overlayMode()) { liveNodes.clear(); overlays.sync(emptyList()); return }
         val minSide = (MIN_SIDE_DP * resources.displayMetrics.density).toInt()
         val specs = ArrayList<OverlaySpec>()
         val live = HashMap<String, AccessibilityNodeInfo>()
@@ -244,7 +244,7 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
             specs += planned
         }
         liveNodes.clear(); liveNodes.putAll(live)
-        overlays.sync(specs + gameSpecs)
+        overlays.sync(specs)
     }
 
     private fun screenBox(): Box {
@@ -255,13 +255,9 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
         return Box(0, 0, m.widthPixels, m.heightPixels)
     }
 
-    override fun onOverlayClick(spec: OverlaySpec): Boolean =
-        if (spec.region != null) game.tap(spec) else forward(spec, AccessibilityNodeInfo.ACTION_CLICK)
+    override fun onOverlayClick(spec: OverlaySpec): Boolean = forward(spec, AccessibilityNodeInfo.ACTION_CLICK)
 
-    override fun onOverlayLongClick(spec: OverlaySpec): Boolean =
-        if (spec.region != null) game.longPress(spec) else forward(spec, AccessibilityNodeInfo.ACTION_LONG_CLICK)
-
-    override fun onOverlayCustomAction(spec: OverlaySpec, actionId: Int): Boolean = game.customAction(spec, actionId)
+    override fun onOverlayLongClick(spec: OverlaySpec): Boolean = forward(spec, AccessibilityNodeInfo.ACTION_LONG_CLICK)
 
     /** Do the action on the real control; when it is gone, the overlay goes too. */
     private fun forward(spec: OverlaySpec, action: Int): Boolean {
@@ -276,8 +272,7 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
         currentOverlay = spec
         overlayFocusedAt = clock()
         cancelPendingSpeech()
-        // A game place is not a control: "Label this" there opens the game menu instead.
-        if (spec.region != null) game.onRegionFocused(spec) else logic.focusedOverlayOf(spec.desc)
+        logic.focusedOverlayOf(spec.desc)
         if (prefs.captions) showCaption(spec.label)
         if (prefs.vibrate) Ui.vibrateLabel(this)
     }

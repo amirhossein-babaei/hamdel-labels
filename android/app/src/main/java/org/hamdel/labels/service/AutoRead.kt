@@ -20,15 +20,20 @@ data class AutoItem(val text: String, val box: Box, val kind: Kind) {
 }
 
 object OcrLayout {
-    /** Words below this confidence (0-100) are dropped: in games they are mostly pictures read as letters. */
-    const val MIN_CONFIDENCE = 40f
+    /**
+     * Words below this confidence (0-100) are dropped: in games they are mostly pictures read as letters. Persian
+     * words read by the fast model often score 30-60, so the bar is low (it was 40, which lost half of some lines);
+     * a single letter needs a little more, since bits of pictures are read as single letters most often.
+     */
+    const val MIN_CONFIDENCE = 25f
+    const val MIN_LETTER_CONFIDENCE = 35f
 
     /** Keep a recognised word only when it has a letter or digit and enough confidence. Trims odd marks around it. */
     fun clean(blocks: List<TextBlock>): List<TextBlock> = blocks.mapNotNull { b ->
         val t = b.text.trim().trim { !it.isLetterOrDigit() && it != '؟' && it != '!' && it != '?' }
             .replace(Regex("\\s+"), " ")
         if (t.isEmpty() || t.none { it.isLetterOrDigit() } || b.box.isEmpty) null
-        else if (b.confidence < MIN_CONFIDENCE) null
+        else if (b.confidence < (if (t.length == 1) MIN_LETTER_CONFIDENCE else MIN_CONFIDENCE)) null
         else b.copy(text = t)
     }
 
@@ -53,13 +58,7 @@ object OcrLayout {
     const val GAP_FACTOR = 0.6
 
     fun group(words: List<TextBlock>): List<AutoItem> {
-        val groups = ArrayList<MutableList<TextBlock>>()
-        for (w in clean(words).sortedWith(compareBy({ it.box.top }, { it.box.left }))) {
-            val g = groups.firstOrNull { g ->
-                g.any { o -> sameRow(o.box, w.box) && gap(o.box, w.box) <= GAP_FACTOR * maxOf(o.box.height, w.box.height) }
-            }
-            if (g != null) g += w else groups += mutableListOf(w)
-        }
+        val groups = rows(clean(words))
         return groups.map { g ->
             val rtl = g.count { ReadingOrder.isRtl(it.text) } * 2 > g.size
             val ordered = if (rtl) g.sortedByDescending { it.box.right } else g.sortedBy { it.box.left }
@@ -75,6 +74,18 @@ object OcrLayout {
         }
     }
 
+    /** Words close together on one row, as groups (see [GAP_FACTOR]); nothing is dropped here. */
+    fun rows(words: List<TextBlock>): List<List<TextBlock>> {
+        val groups = ArrayList<MutableList<TextBlock>>()
+        for (w in words.sortedWith(compareBy({ it.box.top }, { it.box.left }))) {
+            val g = groups.firstOrNull { g ->
+                g.any { o -> sameRow(o.box, w.box) && gap(o.box, w.box) <= GAP_FACTOR * maxOf(o.box.height, w.box.height) }
+            }
+            if (g != null) g += w else groups += mutableListOf(w)
+        }
+        return groups
+    }
+
     /**
      * Results of a second pass (the same screen with colours inverted, for light text on dark) added to the first:
      * only items that do not overlap one already found.
@@ -84,8 +95,8 @@ object OcrLayout {
 }
 
 object AutoPlanner {
-    /** At most this many automatic items (each is a small window; the screen reader also gets slow with hundreds). */
-    const val MAX_ITEMS = 40
+    /** At most this many automatic items (all live in one layer now; the screen reader gets slow with hundreds). */
+    const val MAX_ITEMS = 60
 
     /**
      * Items to show: grouped, without those the user already labeled ([userBoxes] win where they overlap),

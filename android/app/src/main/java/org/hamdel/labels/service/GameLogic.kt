@@ -167,19 +167,18 @@ object ReadingOrder {
     fun isRtl(s: String) = s.any { it in '\u0600'..'\u06FF' || it in '\uFB50'..'\uFDFF' || it in '\uFE70'..'\uFEFF' }
 
     /** Rows top to bottom (blocks whose vertical centres are within half a line); inside a row left to right, or right to left for Persian/Arabic text. */
-    fun sort(blocks: List<TextBlock>): List<TextBlock> {
-        val rows = ArrayList<MutableList<TextBlock>>()
-        for (b in blocks.filter { it.text.isNotBlank() }.sortedBy { it.box.top }) {
-            val cy = (b.box.top + b.box.bottom) / 2
-            val row = rows.firstOrNull { r ->
-                val f = r.first(); val fy = (f.box.top + f.box.bottom) / 2
-                abs(fy - cy) <= maxOf(f.box.height, b.box.height) / 2
-            }
+    fun sort(blocks: List<TextBlock>): List<TextBlock> = order(blocks, { it.text }, { it.box })
+
+    /** The same order for anything with a text and a box (game layer items). */
+    fun <T> order(items: List<T>, text: (T) -> String, box: (T) -> Box): List<T> {
+        val rows = ArrayList<MutableList<T>>()
+        for (b in items.filter { text(it).isNotBlank() }.sortedBy { box(it).top }) {
+            val row = rows.firstOrNull { r -> rowOverlapEnough(box(r.first()), box(b)) }
             if (row != null) row += b else rows += mutableListOf(b)
         }
         return rows.flatMap { r ->
-            val rtl = r.count { isRtl(it.text) } * 2 > r.size
-            if (rtl) r.sortedByDescending { it.box.right } else r.sortedBy { it.box.left }
+            val rtl = r.count { isRtl(text(it)) } * 2 > r.size
+            if (rtl) r.sortedByDescending { box(it).right } else r.sortedBy { box(it).left }
         }
     }
 }

@@ -28,13 +28,14 @@ import java.util.concurrent.Executors
  *    GLSurfaceView, TextureView or UnityPlayer, or no nodes at all), or an app the user marked as a game.
  *  - Recognises the game screen with a dHash of a tiny screenshot (Android 11+, at most one every [SCREENSHOT_MIN_MS],
  *    only while game mode is on and the game is in front; the screenshot is reduced to 64 bits in memory and dropped).
- *  - Shows the labels saved on screen positions as transparent overlays the screen reader reads; a double tap sends a
- *    tap gesture to the game at that place, double tap and hold a long press, and the actions menu has swipes and hold.
- *  - The automatic layer (0.1.3): as soon as game mode starts, when the screen changes (dHash) and on request, the
- *    screenshot is read with on-device text recognition (Tesseract, Persian + English, see Ocr.kt) and each word,
- *    line or single letter becomes a transparent item at its place (double tap = tap there). The user's own labels win
- *    where they overlap. A "Screen grid" item is always there (5 x 5 cells, double tap = tap the game there), and
- *    letter-wheel games get "build a word" (pick letters, then one continuous swipe through them).
+ *  - Shows everything on the game screen as ONE layer (GameSurface.kt): one accessibility overlay window whose virtual
+ *    children are the items, so TalkBack swipes go item by item through all of them in reading order, like in a normal
+ *    app, and touch exploration lands on the item under the finger. Items: the labels saved on screen positions, and
+ *    (the automatic layer) each word, line or single letter read from the screen with on-device text recognition
+ *    (Tesseract, Persian + English, see Ocr.kt / OcrPipeline.kt), then "Submit word" (while letters are picked),
+ *    "Read the screen again" and "Screen grid" at the end. The user's own labels win where they overlap.
+ *  - A double tap sends a tap gesture to the game at the item (the layer lets touches through while it runs), double
+ *    tap and hold a long press, and the actions menu has swipes, hold, build a word, read again and the grid.
  *  - "Read the screen": the same reading on request, also spoken aloud.
  * Nothing is sent anywhere.
  */
@@ -58,6 +59,37 @@ class GameController(
     private var grid: GridLayer? = null
     private var gridRequest: GridRequest? = null
 
+    // ---------- the game layer (one window, all items) ----------
+    private val surface = GameSurface(service, object : GameSurfaceView.Callbacks {
+        override fun onItemClick(item: GameItem) = click(item)
+        override fun onItemLongClick(item: GameItem) = longClick(item)
+        override fun onItemAction(item: GameItem, actionId: Int) = customAction(item, actionId)
+        override fun onItemFocused(item: GameItem) = itemFocused(item)
+    })
+    /** Tests: receives the gestures instead of the system (return false = could not be sent). */
+    var dispatchOverride: ((Any, () -> Unit) -> Boolean)? = null
+    /** The items last given to the layer (to skip identical updates, which would make the screen reader re-read). */
+    private var shownItems: List<GameItem> = emptyList()
+    /** The next update of the layer comes from a reading that found a new screen (focus may go to the first item). */
+    private var nextIsNewScreen = false
+    private val passThrough = PassThroughGesture(object : PassThroughGesture.Port {
+        override fun setTouchable(touchable: Boolean, applied: () -> Unit) {
+            surface.setTouchable(touchable)
+            grid?.setTouchable(touchable)
+            // The window manager has the change; wait for the next frame so the input system has it too.
+            try { android.view.Choreographer.getInstance().postFrameCallback { applied() } } catch (_: Exception) { handler.post { applied() } }
+        }
+        override fun dispatch(gesture: Any, done: () -> Unit): Boolean {
+            dispatchOverride?.let { return it(gesture, done) }
+            val cb = object : AccessibilityService.GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) { done() }
+                override fun onCancelled(gestureDescription: GestureDescription?) { done() }
+            }
+            return try { service.dispatchGesture(gesture as GestureDescription, cb, handler) } catch (_: Exception) { false }
+        }
+        override fun later(ms: Long, r: () -> Unit) { handler.postDelayed({ r() }, ms) }
+    })
+
     // ---------- the automatic layer ----------
     private val ocrWorker = Executors.newSingleThreadExecutor()
     private val readPolicy = AutoReadPolicy(::now)
@@ -69,6 +101,8 @@ class GameController(
     private var autoPkg: String? = null
     /** Focus the first item once the first reading after game mode started is on screen. */
     private var focusFirstAfterRead = false
+    /** The layer's next update moves focus to its first item (set by the first reading). */
+    private var focusFirstNow = false
     private val word = WordBuilder()
     /** "Word building mode": a double tap on an item adds it to the word instead of tapping the game. */
     private var wordMode = false
@@ -84,10 +118,6 @@ class GameController(
     private var focused: Pair<String, RegionLabel>? = null
     private var focusedAt = 0L
 
-    /** Text found by "Read the screen", shown as overlays until the screen changes or [TEXT_OVERLAY_MS] pass. */
-    private var textBlocks: List<TextBlock> = emptyList()
-    private var textUntil = 0L
-
     val activePkg: String? get() = state.activePkg
     val currentScreenId: String? get() = tracker.current
 
@@ -98,34 +128,34 @@ class GameController(
     // ---------- following the screen ----------
 
     /**
-     * Called on every scan of the windows. Decides whether game mode is on and returns the overlays to show
-     * for the app in front (empty when none).
+     * Called on every scan of the windows. Decides whether game mode is on and shows the game layer with the items of
+     * the game in front (or takes it away).
      */
-    fun update(windows: List<AccessibilityWindowInfo>, screenBox: Box, screenReaderOn: Boolean, ime: String?): List<OverlaySpec> {
+    fun update(windows: List<AccessibilityWindowInfo>, screenBox: Box, screenReaderOn: Boolean, ime: String?) {
         screen = screenBox
-        if (!prefs.gameMode) { change(state.update(null, false, false)); frontPkg = null; return emptyList() }
+        if (!prefs.gameMode) { change(state.update(null, false, false)); frontPkg = null; hideSurface(); return }
         val w = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && (it.isActive || it.isFocused) }
             ?: windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
         val root = try { w?.root } catch (_: Exception) { null }
         val pkg = root?.packageName?.toString()
-        if (pkg == null) return if (frontPkg != null && frontPkg == activePkg) specs(activePkg!!, windows, w, screenReaderOn) else emptyList()
+        if (pkg == null) { if (frontPkg != null && frontPkg == activePkg) render(activePkg!!, windows, w, screenReaderOn) else hideSurface(); return }
         frontPkg = pkg
-        if (pkg == service.packageName) return emptyList() // our own dialog is in front: keep the state, show nothing
+        if (pkg == service.packageName) { hideSurface(); return } // our own dialog is in front: keep the state, show nothing
         if (!service.logic.isTarget(pkg, FocusLogic.WINDOW_APPLICATION, ime, prefs.systemWindowPackages)) {
-            change(state.update(null, false, false)); return emptyList()
+            change(state.update(null, false, false)); hideSurface(); return
         }
         val forced = pkg in prefs.gameApps
         val detected = !forced && prefs.gameAutoDetect && GameDetector.isGameScreen(summaries(root!!), screenBox)
         change(state.update(pkg, forced, detected))
         handler.removeCallbacks(recheck)
         state.pendingMs.takeIf { it > 0 }?.let { handler.postDelayed(recheck, it + 50) }
-        return if (activePkg == pkg) specs(pkg, windows, w, screenReaderOn) else emptyList()
+        if (activePkg == pkg) render(pkg, windows, w, screenReaderOn) else hideSurface()
     }
 
     private fun change(c: GameModeState.Change) {
         when (c) {
             is GameModeState.Change.Entered -> {
-                tracker.reset(); lastHash = null; throttle.reset(); clearText(); focused = null
+                tracker.reset(); lastHash = null; throttle.reset(); focused = null
                 resetAuto(); focusFirstAfterRead = true
                 service.say(str(R.string.game_mode_on_for, org.hamdel.labels.ui.Ui.appLabel(service, c.pkg)))
                 handler.removeCallbacks(poll); handler.postDelayed(poll, 300)
@@ -137,9 +167,10 @@ class GameController(
 
     private fun stopWatching() {
         handler.removeCallbacks(poll); handler.removeCallbacks(recheck)
-        tracker.reset(); lastHash = null; clearText(); focused = null
+        tracker.reset(); lastHash = null; focused = null
         resetAuto()
         hideGrid()
+        hideSurface()
     }
 
     private fun resetAuto() {
@@ -147,7 +178,7 @@ class GameController(
         readQueue.cancel(); queuedReason = null
         readPolicy.reset()
         autoItems = emptyList(); autoKeys = emptyList(); autoPkg = null
-        word.clear(); wordMode = false; focusFirstAfterRead = false
+        word.clear(); wordMode = false; focusFirstAfterRead = false; focusFirstNow = false; nextIsNewScreen = false
     }
 
     /** A content change in the game: look at the screen again soon (throttled). */
@@ -170,72 +201,84 @@ class GameController(
         return out
     }
 
-    private fun specs(pkg: String, windows: List<AccessibilityWindowInfo>, w: AccessibilityWindowInfo?, screenReaderOn: Boolean): List<OverlaySpec> {
-        if (!screenReaderOn || grid != null) return emptyList()
-        val blocked = if (w != null) WindowScanner.blockedFor(windows, w.layer, service.packageName) else emptyList()
-        val minSide = (MIN_SIDE_DP * service.resources.displayMetrics.density).toInt()
-        val out = ArrayList<OverlaySpec>()
-        val userPlaced = RegionPlanner.place(game(pkg), tracker.current, screen, blocked, minSide)
-        out += controlSpecs(pkg, blocked)
-        for ((r, box) in userPlaced) {
-            out += OverlaySpec(
-                key = RegionPlanner.key(pkg, r), desc = RegionPlanner.descriptor(pkg, r), label = r.label,
-                hint = if (prefs.speakHint) r.hint?.takeIf { it.isNotBlank() } else null,
-                role = if (r.role == "text") "android.widget.TextView" else "android.widget.Button",
-                clickable = true, longClickable = true, checkable = false, checked = false,
-                box = box, windowId = -1, prevKey = null, nextKey = null, region = r, customActions = actionsFor(r),
-            )
+    /** Put the game layer over the game with every item of this screen, or take it away. */
+    private fun render(pkg: String, windows: List<AccessibilityWindowInfo>, w: AccessibilityWindowInfo?, screenReaderOn: Boolean) {
+        if (!screenReaderOn || grid != null || w == null) { hideSurface(); return }
+        // Another window on top of the game (a dialog of another app, the keyboard): the user works there, so the layer
+        // steps aside instead of covering it.
+        val covered = windows.any { o -> o.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD ||
+            (o.type == AccessibilityWindowInfo.TYPE_APPLICATION && o.layer > w.layer && o.id != w.id) }
+        if (covered) { hideSurface(); return }
+        val blocked = WindowScanner.blockedFor(windows, w.layer, service.packageName)
+        val bars = windows.filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }.map { o -> val r = Rect(); o.getBoundsInScreen(r); Box(r.left, r.top, r.right, r.bottom) }
+        val wr = Rect(); w.getBoundsInScreen(wr)
+        // The layer covers the game's window, but not the status and navigation bars (they stay explorable).
+        val area = OverlayGeometry.place(Box(wr.left, wr.top, wr.right, wr.bottom), screen, screen, bars, 1, 1.0) ?: run { hideSurface(); return }
+        val items = items(pkg, blocked)
+        val view = surface.show(area) ?: return
+        val newScreen = nextIsNewScreen; nextIsNewScreen = false
+        if (items != shownItems || newScreen) { shownItems = items; view.setItems(items, newScreen) }
+        if (focusFirstNow) {
+            focusFirstNow = false
+            // Start the user on the first thing found (instead of the game's single "Game view").
+            handler.postDelayed({ surface.view?.focusFirst() }, FOCUS_DELAY_MS)
         }
-        out += autoSpecs(pkg, userPlaced.map { it.second }, blocked, minSide)
-        if (textBlocks.isNotEmpty() && now() < textUntil && autoItems.isEmpty()) {
-            textBlocks.forEachIndexed { i, b ->
-                val place = OverlayGeometry.place(b.box, screen, screen, blocked, minSide, RegionPlanner.MAX_SCREEN_FRACTION) ?: return@forEachIndexed
-                val f = RegionGeometry.normalize(place, screen)
-                if (f[2] <= 0 || f[3] <= 0) return@forEachIndexed
-                val r = RegionLabel("ocr$i", f[0], f[1], f[2], f[3], b.text, role = "text")
-                out += OverlaySpec("ocr|$pkg|$i", RegionPlanner.descriptor(pkg, r), b.text, null, "android.widget.TextView",
-                    true, false, false, false, place, -1, null, null, region = r,
-                    customActions = listOf(CustomAction(R.id.game_action_read_screen, str(R.string.game_read_screen))))
-            }
-        } else if (textBlocks.isNotEmpty()) clearText()
-        return out
+    }
+
+    private fun hideSurface() {
+        if (!surface.isShown) return
+        surface.hide(); shownItems = emptyList()
+    }
+
+    /** Every item of the game screen, in the order the screen reader goes through them. */
+    private fun items(pkg: String, blocked: List<Box>): List<GameItem> {
+        val minSide = (MIN_SIDE_DP * service.resources.displayMetrics.density).toInt()
+        val content = ArrayList<GameItem>()
+        val userPlaced = RegionPlanner.place(game(pkg), tracker.current, screen, blocked, minSide)
+        for ((r, box) in userPlaced) {
+            content += GameItem(RegionPlanner.key(pkg, r), r.label, box, GameItem.Kind.USER,
+                hint = if (prefs.speakHint) r.hint?.takeIf { it.isNotBlank() } else null,
+                longClickable = true, actions = actionsFor(r), region = r)
+        }
+        content += autoItemsFor(pkg, userPlaced.map { it.second }, blocked, minSide)
+        return GameItemOrder.order(content, controlItems(blocked))
     }
 
     // ---------- the automatic layer: items ----------
 
     private fun ctlRegion(id: String, box: Box, label: String) = AutoPlanner.region(id, AutoItem(label, box, AutoItem.Kind.WORD), screen)
 
-    /** "Screen grid" (always) and "Submit the word" (while letters are picked), in the top-left corner. */
-    private fun controlSpecs(pkg: String, blocked: List<Box>): List<OverlaySpec> {
+    /** "Submit word" (while letters are picked), "Read the screen again" and "Screen grid": at the end of the list,
+     *  placed in the top-left corner (touch finds them there when no game item is under the finger). */
+    private fun controlItems(blocked: List<Box>): List<GameItem> {
         val side = (CONTROL_DP * service.resources.displayMetrics.density).toInt()
-        val out = ArrayList<OverlaySpec>()
-        ControlPlacement.corner(screen, blocked, side, 0)?.let { box ->
-            val label = str(R.string.auto_grid_item)
-            val actions = listOf(
-                CustomAction(R.id.game_action_read_screen, str(R.string.auto_read_again)),
-                CustomAction(R.id.game_action_word_mode, str(if (wordMode) R.string.word_mode_off else R.string.word_mode_on)),
-            )
-            out += OverlaySpec(KEY_GRID + pkg, RegionPlanner.descriptor(pkg, ctlRegion("ctl-grid", box, label)), label,
-                str(R.string.auto_grid_hint), "android.widget.Button", true, false, false, false, box, -1, null, null,
-                region = ctlRegion("ctl-grid", box, label), customActions = actions)
-        }
-        if (!word.isEmpty) ControlPlacement.corner(screen, blocked, side, 1)?.let { box ->
+        val out = ArrayList<GameItem>()
+        var slot = 0
+        fun place(): Box? = ControlPlacement.corner(screen, blocked, side, slot++) ?: Box(screen.left, screen.top, screen.left + side, screen.top + side)
+        if (!word.isEmpty) place()?.let { box ->
             val label = str(R.string.word_submit_item, word.letters.joinToString("، ") { it.letter })
-            val actions = listOf(
+            out += GameItem(KEY_WORD, label, box, GameItem.Kind.SUBMIT_WORD, longClickable = false, actions = listOf(
                 CustomAction(R.id.game_action_word_remove_last, str(R.string.word_remove_last)),
                 CustomAction(R.id.game_action_word_clear, str(R.string.word_clear)),
-            )
-            out += OverlaySpec(KEY_WORD + pkg, RegionPlanner.descriptor(pkg, ctlRegion("ctl-word", box, label)), label,
-                null, "android.widget.Button", true, false, false, false, box, -1, null, null,
-                region = ctlRegion("ctl-word", box, label), customActions = actions)
+            ), region = ctlRegion("ctl-word", box, label))
+        }
+        place()?.let { box ->
+            out += GameItem(KEY_READ, str(R.string.auto_read_again), box, GameItem.Kind.READ_AGAIN, longClickable = false,
+                hint = if (prefs.speakHint) str(R.string.auto_read_again_hint) else null)
+        }
+        place()?.let { box ->
+            out += GameItem(KEY_GRID, str(R.string.auto_grid_item), box, GameItem.Kind.GRID,
+                hint = if (prefs.speakHint) str(R.string.auto_grid_hint) else null, longClickable = false, actions = listOf(
+                    CustomAction(R.id.game_action_word_mode, str(if (wordMode) R.string.word_mode_off else R.string.word_mode_on)),
+                ))
         }
         return out
     }
 
     /** The items found on the last reading, without those the user's own labels cover. */
-    private fun autoSpecs(pkg: String, userBoxes: List<Box>, blocked: List<Box>, minSide: Int): List<OverlaySpec> {
+    private fun autoItemsFor(pkg: String, userBoxes: List<Box>, blocked: List<Box>, minSide: Int): List<GameItem> {
         if (autoPkg != pkg || autoItems.isEmpty()) return emptyList()
-        val out = ArrayList<OverlaySpec>()
+        val out = ArrayList<GameItem>()
         val hint = str(R.string.auto_item_hint)
         autoItems.forEachIndexed { i, a ->
             if (userBoxes.any { AutoPlanner.overlapsUser(a.box, it) }) return@forEachIndexed
@@ -248,10 +291,9 @@ class GameController(
             if (!word.isEmpty) actions += CustomAction(R.id.game_action_word_submit, str(R.string.word_submit))
             actions += CustomAction(R.id.game_action_read_screen, str(R.string.auto_read_again))
             actions += CustomAction(R.id.game_action_open_grid, str(R.string.auto_grid_item))
-            out += OverlaySpec(key, RegionPlanner.descriptor(pkg, r),
-                if (picked) str(R.string.word_picked_label, a.text) else a.text,
-                if (prefs.speakHint) hint else null, "android.widget.Button", true, true, false, false, place, -1, null, null,
-                region = r, customActions = actions)
+            val kind = when (a.kind) { AutoItem.Kind.LETTER -> GameItem.Kind.LETTER; AutoItem.Kind.WORD -> GameItem.Kind.WORD; AutoItem.Kind.LINE -> GameItem.Kind.LINE }
+            out += GameItem(key, if (picked) str(R.string.word_picked_label, a.text) else a.text, place, kind,
+                hint = if (prefs.speakHint) hint else null, longClickable = true, actions = actions, region = r)
         }
         return out
     }
@@ -318,7 +360,6 @@ class GameController(
         val g = game(pkg)
         val match = RegionPlanner.recognise(g, hash, RegionGeometry.orientationOf(screen))
         if (!tracker.observe(match?.id)) return
-        clearText()
         service.scheduleScan(0)
         if (!prefs.announceGameScreens) return
         when {
@@ -333,28 +374,30 @@ class GameController(
         tracker.reset(); throttle.reset(); onContentChanged(); service.scheduleScan(0)
     }
 
-    // ---------- the overlays ----------
+    // ---------- the items: what a double tap, a hold and the actions menu do ----------
 
-    fun onRegionFocused(spec: OverlaySpec) {
-        val r = spec.region ?: return
-        if (!r.id.startsWith("ocr") && !r.id.startsWith("auto") && !r.id.startsWith("ctl")) { focused = spec.desc.packageName to r; focusedAt = now() }
+    private fun itemFocused(item: GameItem) {
+        val r = item.region ?: return
+        if (item.kind == GameItem.Kind.USER) { focused = (activePkg ?: return) to r; focusedAt = now() }
     }
 
-    fun tap(spec: OverlaySpec): Boolean {
-        if (spec.key.startsWith(KEY_GRID)) { startTapGrid(); return true }
-        if (spec.key.startsWith(KEY_WORD)) return submitWord()
-        if (wordMode) return addToWord(spec)
-        val (x, y) = RegionGeometry.center(spec.box)
-        return gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, TAP_MS)
+    /** Double tap. Exposed for tests. */
+    fun click(item: GameItem): Boolean = when (item.kind) {
+        GameItem.Kind.GRID -> { startTapGrid(); true }
+        GameItem.Kind.READ_AGAIN -> { readScreen(); true }
+        GameItem.Kind.SUBMIT_WORD -> submitWord()
+        else -> if (wordMode && item.region != null) addToWord(item) else tapAt(item.box, TAP_MS)
     }
 
-    fun longPress(spec: OverlaySpec): Boolean {
-        if (spec.key.startsWith(KEY_GRID) || spec.key.startsWith(KEY_WORD)) return tap(spec)
-        val (x, y) = RegionGeometry.center(spec.box)
-        return gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, LONG_PRESS_MS)
+    /** Double tap and hold. */
+    fun longClick(item: GameItem): Boolean = if (!item.isContent) click(item) else tapAt(item.box, LONG_PRESS_MS)
+
+    private fun tapAt(box: Box, ms: Long): Boolean {
+        val (x, y) = RegionGeometry.center(box)
+        return gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, ms)
     }
 
-    fun customAction(spec: OverlaySpec, id: Int): Boolean {
+    fun customAction(item: GameItem, id: Int): Boolean {
         when (id) {
             R.id.game_action_read_screen -> { readScreen(); return true }
             R.id.game_action_open_grid -> { startTapGrid(); return true }
@@ -363,7 +406,7 @@ class GameController(
                 service.say(str(if (wordMode) R.string.word_mode_is_on else R.string.word_mode_is_off))
                 service.scheduleScan(0); return true
             }
-            R.id.game_action_word_add -> return addToWord(spec)
+            R.id.game_action_word_add -> return addToWord(item)
             R.id.game_action_word_submit -> return submitWord()
             R.id.game_action_word_remove_last -> {
                 val p = word.removeLast()
@@ -372,9 +415,9 @@ class GameController(
             }
             R.id.game_action_word_clear -> { word.clear(); service.say(str(R.string.word_cleared)); service.scheduleScan(0); return true }
         }
-        val r = spec.region ?: return false
+        val r = item.region ?: return false
         val d = r.drag ?: return false
-        val c = RegionGeometry.center(spec.box)
+        val c = RegionGeometry.center(item.box)
         if (id == R.id.game_action_hold) return gesture(Path().apply { moveTo(c.first.toFloat(), c.second.toFloat()) }, d.durationMs.toLong())
         val dir = DIRECTION_ACTIONS.entries.firstOrNull { it.value == id }?.key ?: return false
         val (ex, ey) = GestureMath.dragEnd(c, dir, d.distance, screen)
@@ -382,28 +425,18 @@ class GameController(
     }
 
     /**
-     * Send a gesture to the game. Our overlays sit on top of it, so they let touches through while it runs
-     * (they stay on screen, and the screen reader stays on the same label).
+     * Send a gesture to the game. The game layer (and the grid) sit on top of it, so they let touches through while
+     * it runs ([PassThroughGesture]); the screen reader stays on the same item. Afterwards the screen is read again.
      */
     private fun gesture(path: Path, durationMs: Long): Boolean {
         val g = try {
             GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, durationMs.coerceIn(1, GestureDescription.getMaxGestureDuration()))).build()
         } catch (_: Exception) { return false }
-        service.overlays.setAllTouchable(false)
-        grid?.setTouchable(false)
-        val restore = Runnable {
-            service.overlays.setAllTouchable(true); grid?.setTouchable(true); onContentChanged()
+        passThrough.run(g) {
+            onContentChanged()
             // The game probably answered the touch: read the screen again once it settled.
             if (grid == null) { handler.removeCallbacks(readAfterAction); handler.postDelayed(readAfterAction, READ_AFTER_ACTION_MS) }
         }
-        handler.postDelayed({
-            val cb = object : AccessibilityService.GestureResultCallback() {
-                override fun onCompleted(gestureDescription: GestureDescription?) { handler.postDelayed(restore, 150) }
-                override fun onCancelled(gestureDescription: GestureDescription?) { handler.post(restore) }
-            }
-            val ok = try { service.dispatchGesture(g, cb, handler) } catch (_: Exception) { false }
-            if (!ok) handler.post(restore)
-        }, TOUCH_THROUGH_DELAY_MS)
         return true
     }
 
@@ -447,7 +480,8 @@ class GameController(
         val placed = RegionPlanner.place(game(req.pkg), req.screenId, screen, emptyList(), 1)
         val g = GridLayer(service, screen, this)
         grid = g
-        service.scanNow() // takes the region overlays away while the grid is up
+        hideSurface() // the grid is the only layer while it is up
+        service.scanNow()
         g.show(placed)
         service.say(str(R.string.grid_shown))
     }
@@ -460,6 +494,7 @@ class GameController(
         val placed = RegionPlanner.place(game(pkg), tracker.current, screen, emptyList(), 1)
         val g = GridLayer(service, screen, this, tapMode = true)
         grid = g
+        hideSurface()
         service.scanNow()
         g.show(placed)
         service.say(str(R.string.grid_tap_shown))
@@ -572,8 +607,11 @@ class GameController(
             val minSide = (MIN_SIDE_DP * service.resources.displayMetrics.density).toInt()
             val items = if (blocks == null) emptyList() else AutoPlanner.plan(blocks, emptyList(), screen, emptyList(), minSide)
             if (blocks != null) { autoItems = items; autoKeys = AutoPlanner.keys(pkg, items); autoPkg = pkg }
-            service.scanNow()
             val after = autoItems.map { it.text }
+            // A new screen: focus on an item that went away moves to the first item (otherwise it stays on its item).
+            nextIsNewScreen = ControlPlacement.changedMuch(before, after)
+            if (reason == Reason.FIRST || focusFirstAfterRead) { focusFirstAfterRead = false; focusFirstNow = true }
+            service.scanNow()
             when {
                 blocks == null -> if (reason == Reason.MANUAL || reason == Reason.FIRST) service.say(str(R.string.ocr_failed))
                 reason == Reason.MANUAL -> service.say(if (items.isEmpty()) str(R.string.ocr_none) else
@@ -581,11 +619,6 @@ class GameController(
                 reason == Reason.FIRST -> service.say(if (items.isEmpty()) str(R.string.auto_none_first) else str(R.string.auto_found, items.size))
                 prefs.announceGameScreens && ControlPlacement.changedMuch(before, after) && items.isNotEmpty() ->
                     service.say(str(R.string.auto_new_screen, items.size))
-            }
-            if (reason == Reason.FIRST || focusFirstAfterRead) {
-                focusFirstAfterRead = false
-                // Start the user on the first thing found (instead of the game's single "Game view").
-                autoKeys.firstOrNull()?.let { k -> handler.postDelayed({ service.overlays.focus(k) }, FOCUS_DELAY_MS) }
             }
         } else if (current && speakOnly) {
             when {
@@ -604,10 +637,11 @@ class GameController(
 
     // ---------- build a word (letter-wheel games) ----------
 
-    private fun addToWord(spec: OverlaySpec): Boolean {
-        val r = spec.region ?: return false
+    private fun addToWord(item: GameItem): Boolean {
+        val r = item.region ?: return false
+        if (!item.isContent) return false
         val letter = r.label
-        if (!word.add(spec.key, letter, RegionGeometry.center(spec.box))) {
+        if (!word.add(item.key, letter, RegionGeometry.center(item.box))) {
             service.say(str(R.string.word_already, letter)); return true
         }
         service.say(str(R.string.word_added, letter, word.word))
@@ -630,8 +664,6 @@ class GameController(
         service.scheduleScan(0)
         return ok
     }
-
-    private fun clearText() { if (textBlocks.isNotEmpty()) { textBlocks = emptyList(); service.scheduleScan(0) } }
 
     fun release() {
         stopWatching()
@@ -670,18 +702,17 @@ class GameController(
         const val THUMB_H = 64
         const val TAP_MS = 60L
         const val LONG_PRESS_MS = 800L
-        const val TOUCH_THROUGH_DELAY_MS = 80L
         const val SHADE_CLOSE_MS = 900L
-        const val TEXT_OVERLAY_MS = 60_000L
         const val FOCUS_MEMORY_MS = 60_000L
         const val MIN_SIDE_DP = 24
-        /** Size of the "Screen grid" and "Submit the word" items. */
+        /** Size of the "Screen grid", "Read the screen again" and "Submit the word" items. */
         const val CONTROL_DP = 48
         const val READ_AFTER_ACTION_MS = 1500L
         const val OCR_TIMEOUT_MS = 20_000L
         const val FOCUS_DELAY_MS = 500L
-        const val KEY_GRID = "ctl|grid|"
-        const val KEY_WORD = "ctl|word|"
+        const val KEY_GRID = "ctl|grid"
+        const val KEY_WORD = "ctl|word"
+        const val KEY_READ = "ctl|read"
 
         val DIRECTION_ACTIONS = mapOf(
             "up" to R.id.game_action_swipe_up, "down" to R.id.game_action_swipe_down,

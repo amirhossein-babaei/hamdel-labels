@@ -151,7 +151,7 @@ class AutoReadTest {
         val bar = Box(0, 0, 1080, 80)
         assertTrue(AutoPlanner.plan(listOf(TextBlock("12:30", Box(10, 10, 200, 60))), emptyList(), phone, listOf(bar), 48).isEmpty())
         // At most MAX_ITEMS.
-        val many = (0 until 60).map { TextBlock("w$it", Box((it % 6) * 180, 100 + (it / 6) * 200, (it % 6) * 180 + 100, 160 + (it / 6) * 200)) }
+        val many = (0 until 80).map { TextBlock("w$it", Box((it % 6) * 180, 100 + (it / 6) * 160, (it % 6) * 180 + 100, 160 + (it / 6) * 160)) }
         assertEquals(AutoPlanner.MAX_ITEMS, AutoPlanner.plan(many, emptyList(), phone, emptyList(), 48).size)
     }
 

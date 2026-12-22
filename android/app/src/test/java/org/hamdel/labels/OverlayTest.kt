@@ -176,7 +176,7 @@ class OverlayTest {
         assertEquals(listOf("click", "long", "focus"), clicks)
     }
 
-    @Test fun gameRegionOverlayOffersSwipeActionsToTheScreenReader() {
+    @Test fun overlayOffersCustomActionsToTheScreenReader() {
         val calls = mutableListOf<Int>()
         val cb = object : LabelOverlayView.Callbacks {
             override fun onOverlayClick(spec: OverlaySpec): Boolean = true
@@ -185,8 +185,7 @@ class OverlayTest {
             override fun onOverlayUnfocused(spec: OverlaySpec) {}
             override fun onOverlayCustomAction(spec: OverlaySpec, actionId: Int): Boolean { calls += actionId; return true }
         }
-        val region = org.hamdel.labels.core.RegionLabel("r1", 0.1, 0.6, 0.2, 0.3, "حرکت")
-        val s = spec().copy(region = region, longClickable = true,
+        val s = spec().copy(longClickable = true,
             customActions = listOf(org.hamdel.labels.service.CustomAction(R.id.game_action_swipe_up, "بالا"), org.hamdel.labels.service.CustomAction(R.id.game_action_hold, "نگه داشتن")))
         val v = LabelOverlayView(ctx, s, cb)
         @Suppress("DEPRECATION") val info = AccessibilityNodeInfo.obtain()

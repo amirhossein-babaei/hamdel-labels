@@ -107,13 +107,6 @@ class WindowOverlayHost(private val context: Context, private val cb: LabelOverl
     override fun focus(handle: Any): Boolean =
         (handle as View).performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
 
-    override fun setTouchable(handle: Any, touchable: Boolean) {
-        val v = handle as LabelOverlayView
-        val lp = params(v.spec)
-        if (!touchable) lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        try { wm.updateViewLayout(v, lp) } catch (_: Exception) { }
-    }
-
     companion object {
         /** Window exactly over [OverlaySpec.box], in screen pixels; touches outside it go to the app below. */
         fun params(spec: OverlaySpec): WindowManager.LayoutParams {
