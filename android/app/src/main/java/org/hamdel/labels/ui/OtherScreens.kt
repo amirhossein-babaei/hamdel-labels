@@ -115,6 +115,23 @@ class SettingsActivity : BaseActivity() {
         bindSwitch(R.id.sw_game_auto, prefs.gameAutoDetect) { prefs.gameAutoDetect = it; LabelService.instance?.scheduleScan(0) }
         bindSwitch(R.id.sw_game_announce, prefs.announceGameScreens) { prefs.announceGameScreens = it }
         bindSwitch(R.id.sw_captions, prefs.captions) { prefs.captions = it }
+        val tap = findViewById<RadioGroup>(R.id.tap_group)
+        val tapIds = listOf(60 to R.id.tap_60, 120 to R.id.tap_120, 200 to R.id.tap_200, 300 to R.id.tap_300)
+        tap.check(tapIds.minByOrNull { kotlin.math.abs(it.first - prefs.gameTapMs) }!!.second)
+        tap.setOnCheckedChangeListener { _, id -> tapIds.firstOrNull { it.second == id }?.let { prefs.gameTapMs = it.first } }
+        bindSwitch(R.id.sw_touch_result, prefs.announceTouchResult) { prefs.announceTouchResult = it }
+        findViewById<MaterialButton>(R.id.btn_copy_diag).setOnClickListener { v ->
+            val am = getSystemService(ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+            val header = listOf(
+                "Hamdel Labels ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}",
+                "service running: ${org.hamdel.labels.service.LabelService.instance != null}, screen reader (touch exploration): ${am.isTouchExplorationEnabled}",
+                "game mode: ${prefs.gameMode}, auto detect: ${prefs.gameAutoDetect}, game apps: ${prefs.gameApps.joinToString()}, tap: ${prefs.gameTapMs} ms, announce touch: ${prefs.announceTouchResult}",
+            )
+            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Hamdel Labels game mode log", org.hamdel.labels.service.GameDiag.dump(header)))
+            Ui.notify(v, getString(R.string.diag_copied))
+        }
+
         bindSwitch(R.id.sw_notification, prefs.notificationAction) {
             prefs.notificationAction = it
             if (it && Build.VERSION.SDK_INT >= 33 &&

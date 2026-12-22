@@ -33,6 +33,20 @@
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_game_mode" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/game_mode_switch" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_game_auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/game_auto_switch" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_game_announce" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/game_announce_switch" />
+        <TextView android:id="@+id/h_tap" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="12dp"
+            android:text="@string/h_game_tap" android:textAppearance="?attr/textAppearanceTitleMedium" />
+        <RadioGroup android:id="@+id/tap_group" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:contentDescription="@string/h_game_tap">
+            <RadioButton android:id="@+id/tap_60" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/tap_60" />
+            <RadioButton android:id="@+id/tap_120" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/tap_120" />
+            <RadioButton android:id="@+id/tap_200" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/tap_200" />
+            <RadioButton android:id="@+id/tap_300" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/tap_300" />
+        </RadioGroup>
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sw_touch_result" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="18sp" android:text="@string/touch_result_switch" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btn_copy_diag"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:minHeight="64dp" android:text="@string/copy_diag" />
         <TextView android:id="@+id/game_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="4dp"
             android:text="@string/game_help" android:textAppearance="?attr/textAppearanceBodyMedium" />
 

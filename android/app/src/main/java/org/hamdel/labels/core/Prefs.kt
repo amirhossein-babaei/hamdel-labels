@@ -90,6 +90,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("announce_game_screens", true)
         set(v) = sp.edit().putBoolean("announce_game_screens", v).apply()
 
+    /** How long a tap sent to a game lasts (ms, 60-300; default 120: Unity reads input once per frame). */
+    var gameTapMs: Int
+        get() = sp.getInt("game_tap_ms", 120).coerceIn(60, 300)
+        set(v) = sp.edit().putInt("game_tap_ms", v.coerceIn(60, 300)).apply()
+
+    /** Diagnostics: say "Touch sent" / "Touch cancelled" after each gesture sent to a game (off by default). */
+    var announceTouchResult: Boolean
+        get() = sp.getBoolean("announce_touch_result", false)
+        set(v) = sp.edit().putBoolean("announce_touch_result", v).apply()
+
     /** versionCode whose "What's new" screen the user has closed with "Got it" (0 = never). */
     var notesSeenVersion: Long
         get() = sp.getLong("notes_seen_version", 0L)

@@ -190,33 +190,92 @@ class GameLayerTest {
 
     // ---------- a double tap becomes a gesture through the layer ----------
 
-    private class FakePort(val log: MutableList<String>, var dispatchOk: Boolean = true) : PassThroughGesture.Port {
-        val pending = ArrayList<Pair<Long, () -> Unit>>()
-        override fun setTouchable(touchable: Boolean, applied: () -> Unit) { log += if (touchable) "touchable" else "pass-through"; applied() }
-        override fun dispatch(gesture: Any, done: () -> Unit): Boolean { log += "dispatch:$gesture"; if (dispatchOk) pending += 0L to done; return dispatchOk }
-        override fun later(ms: Long, r: () -> Unit) { log += "wait:$ms"; pending += ms to r }
-        fun runAll() { while (pending.isNotEmpty()) pending.removeAt(0).second() }
+    /** Records every step; "later" and gesture results run only when the test says so (like a real main thread). */
+    private class FakePort(val log: MutableList<String>) : PassThroughGesture.Port {
+        val pending = ArrayList<() -> Unit>()
+        /** What the system answers for each dispatch, in order: "ok", "cancel" or "refuse" (then "ok"). */
+        val answers = ArrayDeque<String>()
+        override fun setTouchable(touchable: Boolean, applied: () -> Unit) { log += if (touchable) "touchable" else "not-touchable"; pending += { log += "applied"; applied() } }
+        override fun passthrough(box: Box?) { log += if (box == null) "passthrough-off" else "passthrough:${box.left},${box.top}" }
+        override fun dispatch(gesture: Any, done: (Boolean) -> Unit): Boolean {
+            val a = answers.removeFirstOrNull() ?: "ok"
+            log += "dispatch:$gesture"
+            if (a == "refuse") return false
+            pending += { done(a == "ok") }
+            return true
+        }
+        override fun later(ms: Long, r: () -> Unit) { log += "wait:$ms"; pending += r }
+        override fun result(result: PassThroughGesture.Result, attempt: Int) { log += "${result.name}#$attempt" }
+        fun runAll() { var n = 0; while (pending.isNotEmpty() && n++ < 1000) pending.removeAt(0)() }
     }
 
-    @Test fun theLayerLetsTheTapThroughOnlyWhileTheGestureRuns() {
+    private val at = Box(90, 190, 110, 210)
+
+    @Test fun aTapWaitsForTheScreenReaderAndTheLayerThenSkipsTouchExploration() {
         val log = mutableListOf<String>()
         val port = FakePort(log)
         val g = PassThroughGesture(port)
-        var after = 0
-        g.run("tap1") { after++ }
+        var outcome: Boolean? = null
+        g.run("tap1", at) { outcome = it }
         port.runAll()
-        assertEquals(listOf("pass-through", "wait:${PassThroughGesture.SETTLE_MS}", "dispatch:tap1", "wait:${PassThroughGesture.RESTORE_DELAY_MS}", "touchable"), log)
-        assertEquals(1, after)
-        // Two gestures close together: touches come back only after the second.
-        log.clear()
-        g.run("a"); g.run("b"); port.runAll()
-        assertEquals(1, log.count { it == "pass-through" })
+        assertEquals(listOf(
+            "wait:${PassThroughGesture.PRE_DELAY_MS}",      // TalkBack finishes its own double tap
+            "not-touchable", "applied",                      // the layer lets touches through, and that is in effect
+            "wait:${PassThroughGesture.SETTLE_MS}",
+            "passthrough:90,190",                            // the touch skips touch exploration...
+            "dispatch:tap1",
+            "passthrough-off",                               // ...only for this gesture
+            "SENT#1",
+            "wait:${PassThroughGesture.RESTORE_DELAY_MS}",
+            "touchable",
+        ), log)
+        assertEquals(true, outcome)
+        assertEquals(0, g.inFlight)
+    }
+
+    @Test fun aCancelledGestureIsSentOnceMoreThenReportedAsFailed() {
+        val log = mutableListOf<String>()
+        val port = FakePort(log)
+        val g = PassThroughGesture(port)
+        port.answers += listOf("cancel", "ok")
+        var outcome: Boolean? = null
+        g.run("t", at) { outcome = it }; port.runAll()
+        assertEquals(listOf("CANCELLED#1", "SENT#2"), log.filter { it.contains('#') })
+        assertEquals(true, outcome)
+        val retry = log.indexOf("CANCELLED#1")
+        assertEquals("wait:${PassThroughGesture.RETRY_MS}", log[retry + 1])
+        assertEquals("passthrough:90,190", log[retry + 2]) // set again for the second try
+        // Refused twice: failed (the controller then says "لمس انجام نشد"), and the layer takes touches again.
+        log.clear(); port.answers += listOf("refuse", "refuse")
+        g.run("x", at) { outcome = it }; port.runAll()
+        assertEquals(listOf("REFUSED#1", "REFUSED#2", "FAILED#2"), log.filter { it.contains('#') })
+        assertEquals(false, outcome)
         assertEquals("touchable", log.last())
+        assertEquals("passthrough-off", log[log.indexOf("REFUSED#2") - 1])
+        assertEquals(0, g.inFlight)
+    }
+
+    @Test fun gesturesCloseTogetherRunOneAfterAnotherAndTouchesComeBackAfterTheLast() {
+        val log = mutableListOf<String>()
+        val port = FakePort(log)
+        val g = PassThroughGesture(port)
+        g.run("a", at); g.run("b", at)
+        assertEquals(2, g.inFlight)
+        port.runAll()
+        val dispatches = log.filter { it.startsWith("dispatch") }
+        assertEquals(listOf("dispatch:a", "dispatch:b"), dispatches)
+        // b is only sent after a ended (a new injected gesture would cancel the running one).
+        assertTrue(log.indexOf("SENT#1") < log.indexOf("dispatch:b"))
+        assertEquals(1, log.count { it == "not-touchable" })
         assertEquals(1, log.count { it == "touchable" })
-        // A gesture the system refused still gives the touches back.
-        log.clear(); port.dispatchOk = false
-        g.run("x"); port.runAll()
-        assertEquals("touchable", log.last()); assertEquals(0, g.inFlight)
+        assertEquals("touchable", log.last())
+    }
+
+    @Test fun gestureLengthsSuitGamesThatReadInputOncePerFrame() {
+        assertEquals(120L, PassThroughGesture.tapMs(Prefs(ctx).gameTapMs)) // default
+        assertEquals(60L, PassThroughGesture.tapMs(10)); assertEquals(300L, PassThroughGesture.tapMs(5000))
+        assertEquals(200L, PassThroughGesture.swipeMs(50)); assertEquals(900L, PassThroughGesture.swipeMs(900))
+        assertEquals(800L, PassThroughGesture.LONG_PRESS_MS)
     }
 
     private val started = mutableListOf<LabelService>()
@@ -232,7 +291,7 @@ class GameLayerTest {
             it.setUp(); it.screenReaderOnOverride = true; it.announceSink = { }; started += it
         }
         val sent = mutableListOf<GestureDescription>()
-        s.game.dispatchOverride = { g, done -> sent += g as GestureDescription; done(); true }
+        s.game.dispatchOverride = { g, done -> sent += g as GestureDescription; done(true); true }
         assertTrue(s.game.click(s1))
         ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
         assertEquals(1, sent.size)
@@ -247,6 +306,26 @@ class GameLayerTest {
         assertTrue(s.game.longClick(word))
         ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
         assertEquals(org.hamdel.labels.service.GameController.LONG_PRESS_MS, sent.last().getStroke(0).duration)
+    }
+
+    @Test fun theTapLengthFromSettingsIsUsedAndAFailedTapIsAnnounced() {
+        Prefs(ctx).gameTapMs = 200
+        val said = mutableListOf<String>()
+        val s = Robolectric.buildService(LabelService::class.java).create().get().also {
+            it.setUp(); it.screenReaderOnOverride = true; it.announceSink = { t -> said += t }; started += it
+        }
+        val sent = mutableListOf<GestureDescription>()
+        s.game.dispatchOverride = { g, done -> sent += g as GestureDescription; done(true); true }
+        assertTrue(s.game.click(s1))
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
+        assertEquals(200L, sent.single().getStroke(0).duration)
+        assertTrue(org.hamdel.labels.service.GameDiag.events().any { it.contains("[click]") })
+        assertTrue(org.hamdel.labels.service.GameDiag.events().any { it.contains("sent (attempt 1") })
+        // The system cancels both tries: the user hears that the touch did not go through.
+        s.game.dispatchOverride = { _, done -> done(false); true }
+        assertTrue(s.game.click(s1))
+        ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS)
+        assertTrue(said.toString(), said.any { it.contains("لمس انجام نشد") })
     }
 
     // ---------- reading more of the screen ----------

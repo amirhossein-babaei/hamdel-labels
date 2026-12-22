@@ -136,48 +136,6 @@ class VirtualItems {
     }
 }
 
-/**
- * Sends one gesture to the game under the layer. The layer catches touches (so touch exploration reaches it), so
- * it first stops taking touches, waits until the window manager applied that, sends the gesture, and takes touches
- * again only after the gesture ended. Several gestures in a row are counted, so the layer takes touches again only
- * after the last one.
- */
-class PassThroughGesture(private val port: Port) {
-    interface Port {
-        /** Make the layer let touches through (false) or take them (true); call [applied] once the change is in effect. */
-        fun setTouchable(touchable: Boolean, applied: () -> Unit)
-        /** Send the gesture; [done] is called when it ended or was cancelled. False when it could not be sent. */
-        fun dispatch(gesture: Any, done: () -> Unit): Boolean
-        /** Run [r] after [ms] on the main thread. */
-        fun later(ms: Long, r: () -> Unit)
-    }
-
-    var inFlight = 0
-        private set
-
-    fun run(gesture: Any, after: () -> Unit = {}) {
-        inFlight++
-        val send = {
-            val finish = {
-                port.later(RESTORE_DELAY_MS) {
-                    inFlight = maxOf(0, inFlight - 1)
-                    if (inFlight == 0) port.setTouchable(true) {}
-                    after()
-                }
-            }
-            if (!port.dispatch(gesture, finish)) finish()
-        }
-        if (inFlight == 1) port.setTouchable(false) { port.later(SETTLE_MS, send) } else send()
-    }
-
-    companion object {
-        /** After the window manager took the change, a moment more for the input system to see it. */
-        const val SETTLE_MS = 60L
-        /** After the gesture ended, before the layer takes touches again (the game sees the whole touch first). */
-        const val RESTORE_DELAY_MS = 150L
-    }
-}
-
 /** Small helpers shared with the reading order. */
 internal fun rowOverlapEnough(a: Box, b: Box): Boolean {
     val ca = (a.top + a.bottom) / 2; val cb = (b.top + b.bottom) / 2

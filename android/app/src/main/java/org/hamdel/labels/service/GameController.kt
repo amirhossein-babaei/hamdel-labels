@@ -66,8 +66,8 @@ class GameController(
         override fun onItemAction(item: GameItem, actionId: Int) = customAction(item, actionId)
         override fun onItemFocused(item: GameItem) = itemFocused(item)
     })
-    /** Tests: receives the gestures instead of the system (return false = could not be sent). */
-    var dispatchOverride: ((Any, () -> Unit) -> Boolean)? = null
+    /** Tests: receives the gestures instead of the system (done(true) = completed; return false = could not be sent). */
+    var dispatchOverride: ((Any, (Boolean) -> Unit) -> Boolean)? = null
     /** The items last given to the layer (to skip identical updates, which would make the screen reader re-read). */
     private var shownItems: List<GameItem> = emptyList()
     /** The next update of the layer comes from a reading that found a new screen (focus may go to the first item). */
@@ -76,18 +76,35 @@ class GameController(
         override fun setTouchable(touchable: Boolean, applied: () -> Unit) {
             surface.setTouchable(touchable)
             grid?.setTouchable(touchable)
-            // The window manager has the change; wait for the next frame so the input system has it too.
-            try { android.view.Choreographer.getInstance().postFrameCallback { applied() } } catch (_: Exception) { handler.post { applied() } }
+            GameDiag.log("layer", (if (touchable) "touchable again" else "not touchable") + ", flags=" + surface.flagsText() +
+                (grid?.let { ", grid up" } ?: ""))
+            // The window manager has the change; wait two frames so the input system has it too.
+            try {
+                val ch = android.view.Choreographer.getInstance()
+                ch.postFrameCallback { ch.postFrameCallback { applied() } }
+            } catch (_: Exception) { handler.postDelayed({ applied() }, 40) }
         }
-        override fun dispatch(gesture: Any, done: () -> Unit): Boolean {
+        override fun passthrough(box: Box?) {
+            if (Build.VERSION.SDK_INT < 30) return
+            try { Api30.passthrough(service, box) } catch (e: Throwable) { GameDiag.log("gesture", "passthrough failed: ${e.javaClass.simpleName}") }
+        }
+        override fun dispatch(gesture: Any, done: (Boolean) -> Unit): Boolean {
             dispatchOverride?.let { return it(gesture, done) }
             val cb = object : AccessibilityService.GestureResultCallback() {
-                override fun onCompleted(gestureDescription: GestureDescription?) { done() }
-                override fun onCancelled(gestureDescription: GestureDescription?) { done() }
+                override fun onCompleted(gestureDescription: GestureDescription?) { done(true) }
+                override fun onCancelled(gestureDescription: GestureDescription?) { done(false) }
             }
             return try { service.dispatchGesture(gesture as GestureDescription, cb, handler) } catch (_: Exception) { false }
         }
         override fun later(ms: Long, r: () -> Unit) { handler.postDelayed({ r() }, ms) }
+        override fun result(result: PassThroughGesture.Result, attempt: Int) {
+            GameDiag.log("gesture", "${result.name.lowercase()} (attempt $attempt, screen reader ${if (service.screenReaderOn()) "on" else "off"}, api ${Build.VERSION.SDK_INT})")
+            when (result) {
+                PassThroughGesture.Result.FAILED -> service.say(str(R.string.touch_failed))
+                PassThroughGesture.Result.SENT -> if (prefs.announceTouchResult) service.say(str(R.string.touch_sent))
+                else -> if (prefs.announceTouchResult) service.say(str(R.string.touch_cancelled))
+            }
+        }
     })
 
     // ---------- the automatic layer ----------
@@ -155,12 +172,13 @@ class GameController(
     private fun change(c: GameModeState.Change) {
         when (c) {
             is GameModeState.Change.Entered -> {
+                GameDiag.log("detect", "game mode on: ${c.pkg} (${if (c.pkg in prefs.gameApps) "marked as game" else "detected"}), screen $screen")
                 tracker.reset(); lastHash = null; throttle.reset(); focused = null
                 resetAuto(); focusFirstAfterRead = true
                 service.say(str(R.string.game_mode_on_for, org.hamdel.labels.ui.Ui.appLabel(service, c.pkg)))
                 handler.removeCallbacks(poll); handler.postDelayed(poll, 300)
             }
-            is GameModeState.Change.Left -> stopWatching()
+            is GameModeState.Change.Left -> { GameDiag.log("detect", "game mode off"); stopWatching() }
             GameModeState.Change.None -> {}
         }
     }
@@ -211,7 +229,7 @@ class GameController(
             // the notification shade or quick settings pulled down (bigger than a bar)
             (o.type == AccessibilityWindowInfo.TYPE_SYSTEM && run { val r = Rect(); o.getBoundsInScreen(r); r.width().toLong() * r.height() * 3 > screen.area })
         }
-        if (covered) { hideSurface(); return }
+        if (covered) { if (surface.isShown) GameDiag.log("layer", "stepped aside: another window on top"); hideSurface(); return }
         val blocked = WindowScanner.blockedFor(windows, w.layer, service.packageName)
         val bars = windows.filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }.map { o -> val r = Rect(); o.getBoundsInScreen(r); Box(r.left, r.top, r.right, r.bottom) }
         val wr = Rect(); w.getBoundsInScreen(wr)
@@ -220,7 +238,10 @@ class GameController(
         val items = items(pkg, blocked)
         val view = surface.show(area) ?: return
         val newScreen = nextIsNewScreen; nextIsNewScreen = false
-        if (items != shownItems || newScreen) { shownItems = items; view.setItems(items, newScreen) }
+        if (items != shownItems || newScreen) {
+            if (items.size != shownItems.size || newScreen) GameDiag.log("layer", "${items.size} items (${items.count { it.isContent }} from the game), area $area, flags=${surface.flagsText()}")
+            shownItems = items; view.setItems(items, newScreen)
+        }
         if (focusFirstNow) {
             focusFirstNow = false
             // Start the user on the first thing found (instead of the game's single "Game view").
@@ -385,19 +406,24 @@ class GameController(
     }
 
     /** Double tap. Exposed for tests. */
-    fun click(item: GameItem): Boolean = when (item.kind) {
+    fun click(item: GameItem): Boolean = run { GameDiag.log("click", "double tap on ${item.kind.name.lowercase()} \"${item.text.take(30)}\" at ${item.box}"); clickInner(item) }
+
+    private fun clickInner(item: GameItem): Boolean = when (item.kind) {
         GameItem.Kind.GRID -> { startTapGrid(); true }
         GameItem.Kind.READ_AGAIN -> { readScreen(); true }
         GameItem.Kind.SUBMIT_WORD -> submitWord()
-        else -> if (wordMode && item.region != null) addToWord(item) else tapAt(item.box, TAP_MS)
+        else -> if (wordMode && item.region != null) addToWord(item) else tapAt(item.box, PassThroughGesture.tapMs(prefs.gameTapMs))
     }
 
     /** Double tap and hold. */
-    fun longClick(item: GameItem): Boolean = if (!item.isContent) click(item) else tapAt(item.box, LONG_PRESS_MS)
+    fun longClick(item: GameItem): Boolean = if (!item.isContent) click(item) else {
+        GameDiag.log("click", "double tap and hold on \"${item.text.take(30)}\"")
+        tapAt(item.box, LONG_PRESS_MS)
+    }
 
     private fun tapAt(box: Box, ms: Long): Boolean {
-        val (x, y) = RegionGeometry.center(box)
-        return gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, ms)
+        val c = RegionGeometry.center(box)
+        return gesture(Path().apply { moveTo(c.first.toFloat(), c.second.toFloat()) }, ms, c)
     }
 
     fun customAction(item: GameItem, id: Int): Boolean {
@@ -421,21 +447,25 @@ class GameController(
         val r = item.region ?: return false
         val d = r.drag ?: return false
         val c = RegionGeometry.center(item.box)
-        if (id == R.id.game_action_hold) return gesture(Path().apply { moveTo(c.first.toFloat(), c.second.toFloat()) }, d.durationMs.toLong())
+        if (id == R.id.game_action_hold) return gesture(Path().apply { moveTo(c.first.toFloat(), c.second.toFloat()) }, PassThroughGesture.swipeMs(d.durationMs.toLong()), c)
         val dir = DIRECTION_ACTIONS.entries.firstOrNull { it.value == id }?.key ?: return false
         val (ex, ey) = GestureMath.dragEnd(c, dir, d.distance, screen)
-        return gesture(Path().apply { moveTo(c.first.toFloat(), c.second.toFloat()); lineTo(ex.toFloat(), ey.toFloat()) }, d.durationMs.toLong())
+        return gesture(Path().apply { moveTo(c.first.toFloat(), c.second.toFloat()); lineTo(ex.toFloat(), ey.toFloat()) }, PassThroughGesture.swipeMs(d.durationMs.toLong()), c)
     }
 
     /**
      * Send a gesture to the game. The game layer (and the grid) sit on top of it, so they let touches through while
      * it runs ([PassThroughGesture]); the screen reader stays on the same item. Afterwards the screen is read again.
      */
-    private fun gesture(path: Path, durationMs: Long): Boolean {
+    private fun gesture(path: Path, durationMs: Long, start: Pair<Int, Int>): Boolean {
+        val ms = durationMs.coerceIn(1, GestureDescription.getMaxGestureDuration())
         val g = try {
-            GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, durationMs.coerceIn(1, GestureDescription.getMaxGestureDuration()))).build()
-        } catch (_: Exception) { return false }
-        passThrough.run(g) {
+            GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, ms)).build()
+        } catch (e: Exception) { GameDiag.log("gesture", "could not build: ${e.javaClass.simpleName}"); return false }
+        val half = (PassThroughGesture.PASSTHROUGH_HALF_DP * service.resources.displayMetrics.density).toInt()
+        val startBox = Box(start.first - half, start.second - half, start.first + half, start.second + half)
+        GameDiag.log("gesture", "queued ${ms} ms at ${start.first},${start.second} (${passThrough.inFlight} before it)")
+        passThrough.run(g, startBox) {
             onContentChanged()
             // The game probably answered the touch: read the screen again once it settled.
             if (grid == null) { handler.removeCallbacks(readAfterAction); handler.postDelayed(readAfterAction, READ_AFTER_ACTION_MS) }
@@ -504,8 +534,8 @@ class GameController(
     }
 
     override fun onCellTap(box: Box) {
-        val (x, y) = RegionGeometry.center(box)
-        gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, TAP_MS)
+        val c = RegionGeometry.center(box)
+        gesture(Path().apply { moveTo(c.first.toFloat(), c.second.toFloat()) }, PassThroughGesture.tapMs(prefs.gameTapMs), c)
     }
 
     private fun hideGrid() { grid?.hide(); grid = null }
@@ -589,6 +619,7 @@ class GameController(
         readPolicy.markRead(hash)
         if (reason == Reason.FIRST || reason == Reason.MANUAL) service.say(str(R.string.ocr_reading))
         val shot = screen
+        val t0 = now()
         ocrWorker.execute {
             // Recognizers may answer later on another thread (ML Kit): wait here, on the OCR thread, for the answer.
             val latch = java.util.concurrent.CountDownLatch(1)
@@ -598,6 +629,7 @@ class GameController(
                 latch.await(OCR_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
             } catch (_: Throwable) { } finally { bmp.recycle() }
             val blocks = result.get()
+            GameDiag.log("ocr", "${reason.name.lowercase()}: ${now() - t0} ms, ${blocks?.size ?: "failed/timeout"} blocks")
             handler.post { onRead(pkg, reason, gen, blocks, shot, speakOnly) }
         }
         return true
@@ -609,7 +641,7 @@ class GameController(
             val before = autoItems.map { it.text }
             val minSide = (MIN_SIDE_DP * service.resources.displayMetrics.density).toInt()
             val items = if (blocks == null) emptyList() else AutoPlanner.plan(blocks, emptyList(), screen, emptyList(), minSide)
-            if (blocks != null) { autoItems = items; autoKeys = AutoPlanner.keys(pkg, items); autoPkg = pkg }
+            if (blocks != null) { autoItems = items; autoKeys = AutoPlanner.keys(pkg, items); autoPkg = pkg; GameDiag.log("ocr", "${items.size} items") }
             val after = autoItems.map { it.text }
             // A new screen: focus on an item that went away moves to the first item (otherwise it stays on its item).
             nextIsNewScreen = ControlPlacement.changedMuch(before, after)
@@ -661,7 +693,7 @@ class GameController(
             for (p in pts.drop(1)) lineTo(p.first.toFloat(), p.second.toFloat())
         }
         val text = word.word
-        val ok = gesture(path, WordPath.durationMs(pts, GestureDescription.getMaxGestureDuration()))
+        val ok = gesture(path, PassThroughGesture.swipeMs(WordPath.durationMs(pts, GestureDescription.getMaxGestureDuration())), pts[0])
         service.say(str(if (ok) R.string.word_sent else R.string.word_not_sent, text))
         word.clear()
         service.scheduleScan(0)
@@ -680,6 +712,12 @@ class GameController(
 
     @android.annotation.TargetApi(30)
     private object Api30 {
+        /** Touches starting in [box] skip touch exploration (so TalkBack does not turn our tap into exploring). */
+        fun passthrough(service: AccessibilityService, box: Box?) {
+            val region = if (box == null) android.graphics.Region() else android.graphics.Region(box.left, box.top, box.right, box.bottom)
+            service.setTouchExplorationPassthroughRegion(Display.DEFAULT_DISPLAY, region)
+        }
+
         fun shoot(service: AccessibilityService, worker: java.util.concurrent.Executor, done: (Bitmap?) -> Unit) {
             service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, object : AccessibilityService.TakeScreenshotCallback {
                 override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
@@ -703,8 +741,9 @@ class GameController(
         const val POLL_MS = 1500L
         const val THUMB_W = 72
         const val THUMB_H = 64
-        const val TAP_MS = 60L
-        const val LONG_PRESS_MS = 800L
+        /** Default tap length (the user can set 60-300 ms in Settings). */
+        const val TAP_MS = PassThroughGesture.TAP_DEFAULT_MS
+        const val LONG_PRESS_MS = PassThroughGesture.LONG_PRESS_MS
         const val SHADE_CLOSE_MS = 900L
         const val FOCUS_MEMORY_MS = 60_000L
         const val MIN_SIDE_DP = 24

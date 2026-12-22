@@ -255,4 +255,15 @@ What\'s new:
     <string name="word_sent">Swiped the word %1$s.</string>
     <string name="word_not_sent">Could not swipe the word %1$s.</string>
     <string name="word_picked_label">Picked: %1$s</string>
+    <string name="h_game_tap">Tap length in games</string>
+    <string name="tap_60">60 ms (short)</string>
+    <string name="tap_120">120 ms (default)</string>
+    <string name="tap_200">200 ms</string>
+    <string name="tap_300">300 ms (long)</string>
+    <string name="touch_result_switch">Announce the touch result (for troubleshooting)</string>
+    <string name="copy_diag">Copy game mode diagnostic log</string>
+    <string name="diag_copied">Diagnostic log copied. Paste it in a message to us.</string>
+    <string name="touch_sent">Touch sent</string>
+    <string name="touch_cancelled">Touch cancelled</string>
+    <string name="touch_failed">Touch did not go through</string>
 </resources>

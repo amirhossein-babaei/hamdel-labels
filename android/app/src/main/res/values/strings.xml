@@ -256,4 +256,15 @@
     <string name="word_sent">کلمه‌ی %1$s کشیده شد.</string>
     <string name="word_not_sent">کشیدن کلمه‌ی %1$s انجام نشد.</string>
     <string name="word_picked_label">انتخاب‌شده: %1$s</string>
+    <string name="h_game_tap">مدت لمس در بازی</string>
+    <string name="tap_60">۶۰ میلی‌ثانیه (کوتاه)</string>
+    <string name="tap_120">۱۲۰ میلی‌ثانیه (پیش‌فرض)</string>
+    <string name="tap_200">۲۰۰ میلی‌ثانیه</string>
+    <string name="tap_300">۳۰۰ میلی‌ثانیه (بلند)</string>
+    <string name="touch_result_switch">اعلام نتیجه‌ی لمس (برای عیب‌یابی)</string>
+    <string name="copy_diag">کپی گزارش عیب‌یابی حالت بازی</string>
+    <string name="diag_copied">گزارش عیب‌یابی کپی شد. آن را در پیام برای ما بفرستید.</string>
+    <string name="touch_sent">لمس ارسال شد</string>
+    <string name="touch_cancelled">لمس لغو شد</string>
+    <string name="touch_failed">لمس انجام نشد</string>
 </resources>
