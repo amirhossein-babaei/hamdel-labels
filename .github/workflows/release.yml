@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "20" }
       - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
+        with: { python-version: "3.12" } # tools/gen_site.py uses 3.12 f-string syntax
       - name: Install test tools
         run: |
           npm ci
