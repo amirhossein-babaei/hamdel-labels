@@ -1,3 +1,5 @@
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -106,11 +108,11 @@ val fetchTessdata = tasks.register("fetchTessdata") {
         val dir = File(tessdataOut, "tessdata").apply { mkdirs() }
         for ((name, sha) in tessdataFiles) {
             val dest = File(dir, name)
-            fun ok(f: File) = f.isFile && java.security.MessageDigest.getInstance("SHA-256").digest(f.readBytes())
+            fun ok(f: File) = f.isFile && MessageDigest.getInstance("SHA-256").digest(f.readBytes())
                 .joinToString("") { "%02x".format(it) } == sha
             if (ok(dest)) continue
             if (localDir != null) file("$localDir/$name").copyTo(dest, overwrite = true)
-            else java.net.URI("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$tessdataCommit/$name").toURL()
+            else URI("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$tessdataCommit/$name").toURL()
                 .openStream().use { input -> dest.outputStream().use { input.copyTo(it) } }
             if (!ok(dest)) { dest.delete(); throw GradleException("$name: SHA-256 does not match") }
         }
