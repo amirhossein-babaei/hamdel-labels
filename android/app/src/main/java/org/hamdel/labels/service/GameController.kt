@@ -207,7 +207,10 @@ class GameController(
         // Another window on top of the game (a dialog of another app, the keyboard): the user works there, so the layer
         // steps aside instead of covering it.
         val covered = windows.any { o -> o.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD ||
-            (o.type == AccessibilityWindowInfo.TYPE_APPLICATION && o.layer > w.layer && o.id != w.id) }
+            (o.type == AccessibilityWindowInfo.TYPE_APPLICATION && o.layer > w.layer && o.id != w.id) ||
+            // the notification shade or quick settings pulled down (bigger than a bar)
+            (o.type == AccessibilityWindowInfo.TYPE_SYSTEM && run { val r = Rect(); o.getBoundsInScreen(r); r.width().toLong() * r.height() * 3 > screen.area })
+        }
         if (covered) { hideSurface(); return }
         val blocked = WindowScanner.blockedFor(windows, w.layer, service.packageName)
         val bars = windows.filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }.map { o -> val r = Rect(); o.getBoundsInScreen(r); Box(r.left, r.top, r.right, r.bottom) }

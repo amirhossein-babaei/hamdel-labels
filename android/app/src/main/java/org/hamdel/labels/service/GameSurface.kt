@@ -37,6 +37,7 @@ class GameSurfaceView(context: Context, private val cb: Callbacks) : View(contex
     val model = VirtualItems()
     private val helper = Helper()
     private val loc = IntArray(2)
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     /** How far from an item a finger may be and still land on it (between items). */
     var slopPx: Int = (16 * resources.displayMetrics.density).toInt()
 
@@ -56,7 +57,8 @@ class GameSurfaceView(context: Context, private val cb: Callbacks) : View(contex
             provider()?.performAction(focused, AccessibilityNodeInfoCompat.ACTION_CLEAR_ACCESSIBILITY_FOCUS, null)
         }
         helper.invalidateRoot()
-        move?.toId?.let { id -> post { focusId(id) } }
+        // A moment later, so the screen reader has the new list first (a main-thread handler: works attached or not).
+        move?.toId?.let { id -> mainHandler.postDelayed({ if (model.item(id) != null) focusId(id) }, REFOCUS_DELAY_MS) }
     }
 
     fun focusedId(): Int? = helper.accessibilityFocusedVirtualViewId.takeIf { it != ExploreByTouchHelper.INVALID_ID && it != ExploreByTouchHelper.HOST_ID }
@@ -74,6 +76,8 @@ class GameSurfaceView(context: Context, private val cb: Callbacks) : View(contex
     fun performForTest(id: Int, action: Int): Boolean = provider()?.performAction(id, action, null) ?: false
 
     private fun provider() = helper.getAccessibilityNodeProvider(this)
+
+    companion object { const val REFOCUS_DELAY_MS = 50L }
 
     override fun dispatchHoverEvent(event: MotionEvent): Boolean {
         if (helper.dispatchHoverEvent(event)) return true
