@@ -68,6 +68,10 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
     /** Tests set this; null = ask the system whether a screen reader (touch exploration) is on. */
     var screenReaderOnOverride: Boolean? = null
     private val scanRunnable = Runnable { scanNow() }
+    /** Game mode: labels on screen positions for games and screens with nothing to read. */
+    lateinit var game: GameController
+        private set
+    private val storeListener: () -> Unit = { handler.post { if (this::game.isInitialized) game.onStoreChanged() } }
 
     /** The control "Label this" will name. */
     val lastTarget: NodeDescriptor? get() = if (this::logic.isInitialized) logic.lastTarget else null
@@ -81,8 +85,11 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
         // The app's own voice is created only when the user turned it on.
         speaker = withSpeaker ?: speaker
         overlayHost = withHost ?: overlayHost ?: WindowOverlayHost(this, this)
-        overlays = OverlayManager(overlayHost!!)
+        overlays = OverlayManager(overlayHost!!, maxOverlays = 64)
         announcer = Announcer(this)
+        if (this::game.isInitialized) game.release()
+        game = GameController(this, prefs, store, handler)
+        store.removeListener(storeListener); store.addListener(storeListener)
         instance = this
     }
 
@@ -93,7 +100,7 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
 
     private fun clock() = android.os.SystemClock.elapsedRealtime()
 
-    private fun screenReaderOn(): Boolean = screenReaderOnOverride
+    fun screenReaderOn(): Boolean = screenReaderOnOverride
         ?: (getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager).isTouchExplorationEnabled
 
     /** Overlays are used when the screen reader reads labels (default) and a screen reader is on. */
@@ -123,6 +130,8 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
         if (instance === this) instance = null
         cancelPendingSpeech()
         handler.removeCallbacks(scanRunnable)
+        if (this::game.isInitialized) game.release()
+        if (this::store.isInitialized) store.removeListener(storeListener)
         if (this::overlays.isInitialized) overlays.clear()
         liveNodes.clear()
         announcer?.release(); announcer = null
@@ -141,7 +150,10 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_WINDOWS_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 // Our own overlay windows cause window events too; those never need a new scan.
-                if (event.packageName?.toString() != packageName) scheduleScan()
+                if (event.packageName?.toString() != packageName) {
+                    scheduleScan()
+                    if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) game.onContentChanged()
+                }
                 return
             }
         }
@@ -207,13 +219,15 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
     fun scanNow() {
         handler.removeCallbacks(scanRunnable)
         if (!this::overlays.isInitialized) return
-        if (!overlayMode()) { overlays.clear(); liveNodes.clear(); return }
         val ws = try { windows } catch (_: Exception) { emptyList() }
         val screen = screenBox()
+        val ime = imePackage()
+        // Game mode: its own layer (one window with every item of the game screen; needs a screen reader).
+        if (this::game.isInitialized) game.update(ws, screen, screenReaderOn(), ime)
+        if (!overlayMode()) { liveNodes.clear(); overlays.sync(emptyList()); return }
         val minSide = (MIN_SIDE_DP * resources.displayMetrics.density).toInt()
         val specs = ArrayList<OverlaySpec>()
         val live = HashMap<String, AccessibilityNodeInfo>()
-        val ime = imePackage()
         for (w in ws) {
             if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
             val root = try { w.root } catch (_: Exception) { null } ?: continue
@@ -311,6 +325,7 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
 
     /** Open the naming dialog for the last control the user was on in an app (never the trigger itself). */
     fun labelThis() {
+        if (this::game.isInitialized && game.handleLabelThis()) return
         val target = lastTarget
         val active = try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
         val ok = target != null && (active == null || active == target.packageName ||
@@ -387,7 +402,7 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
         captionView = null
     }
 
-    private fun localized(): Context = Ui.localizedContext(this, Prefs(this).language)
+    fun localized(): Context = Ui.localizedContext(this, Prefs(this).language)
 
     /** Show or hide the persistent notification with a "Label this" action. */
     fun refreshNotification() {

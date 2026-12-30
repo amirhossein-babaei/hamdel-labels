@@ -43,14 +43,14 @@ class ExportActivity : BaseActivity() {
             val rb = RadioButton(this)
             rb.id = android.view.View.generateViewId()
             val name = if (t.platform == "android") Ui.appLabel(this, t.app) else t.app
-            rb.text = getString(R.string.export_one_app, name, t.labels.size.toString())
+            rb.text = getString(R.string.export_one_app, name, (t.labels.size + (t.game?.regions?.size ?: 0)).toString())
             rb.minHeight = (48 * resources.displayMetrics.density).toInt()
             rb.textSize = 18f
             appIds[rb.id] = t.platform to t.app
             group.addView(rb)
         }
         group.check(R.id.export_all)
-        findViewById<TextView>(R.id.export_empty).visibility = if (pack.labelCount == 0) android.view.View.VISIBLE else android.view.View.GONE
+        findViewById<TextView>(R.id.export_empty).visibility = if (pack.labelCount + pack.regionCount == 0) android.view.View.VISIBLE else android.view.View.GONE
         findViewById<MaterialButton>(R.id.btn_share).setOnClickListener { share() }
         findViewById<MaterialButton>(R.id.btn_save).setOnClickListener { saver.launch(fileName()) }
     }
@@ -92,7 +92,7 @@ class SettingsActivity : BaseActivity() {
         setContentView(R.layout.activity_settings)
         enableUp()
         prefs = Prefs(this)
-        listOf(R.id.h_speech, R.id.h_feedback, R.id.h_look, R.id.h_language, R.id.h_updates).forEach { Ui.heading(findViewById(it)) }
+        listOf(R.id.h_speech, R.id.h_feedback, R.id.h_game, R.id.h_look, R.id.h_language, R.id.h_updates).forEach { Ui.heading(findViewById(it)) }
 
         val speech = findViewById<RadioGroup>(R.id.speech_group)
         speech.check(if (prefs.appVoice) R.id.speech_tts else R.id.speech_talkback)
@@ -111,7 +111,27 @@ class SettingsActivity : BaseActivity() {
         findViewById<MaterialButton>(R.id.btn_app_changes).setOnClickListener { startActivity(WhatsNewActivity.intent(this, fromSettings = true)) }
         bindSwitch(R.id.sw_hint, prefs.speakHint) { prefs.speakHint = it; LabelService.instance?.scheduleScan(0) }
         bindSwitch(R.id.sw_vibrate, prefs.vibrate) { prefs.vibrate = it }
+        bindSwitch(R.id.sw_game_mode, prefs.gameMode) { prefs.gameMode = it; LabelService.instance?.scheduleScan(0) }
+        bindSwitch(R.id.sw_game_auto, prefs.gameAutoDetect) { prefs.gameAutoDetect = it; LabelService.instance?.scheduleScan(0) }
+        bindSwitch(R.id.sw_game_announce, prefs.announceGameScreens) { prefs.announceGameScreens = it }
         bindSwitch(R.id.sw_captions, prefs.captions) { prefs.captions = it }
+        val tap = findViewById<RadioGroup>(R.id.tap_group)
+        val tapIds = listOf(60 to R.id.tap_60, 120 to R.id.tap_120, 200 to R.id.tap_200, 300 to R.id.tap_300)
+        tap.check(tapIds.minByOrNull { kotlin.math.abs(it.first - prefs.gameTapMs) }!!.second)
+        tap.setOnCheckedChangeListener { _, id -> tapIds.firstOrNull { it.second == id }?.let { prefs.gameTapMs = it.first } }
+        bindSwitch(R.id.sw_touch_result, prefs.announceTouchResult) { prefs.announceTouchResult = it }
+        findViewById<MaterialButton>(R.id.btn_copy_diag).setOnClickListener { v ->
+            val am = getSystemService(ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+            val header = listOf(
+                "Hamdel Labels ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}",
+                "service running: ${org.hamdel.labels.service.LabelService.instance != null}, screen reader (touch exploration): ${am.isTouchExplorationEnabled}",
+                "game mode: ${prefs.gameMode}, auto detect: ${prefs.gameAutoDetect}, game apps: ${prefs.gameApps.joinToString()}, tap: ${prefs.gameTapMs} ms, announce touch: ${prefs.announceTouchResult}",
+            )
+            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Hamdel Labels game mode log", org.hamdel.labels.service.GameDiag.dump(header)))
+            Ui.notify(v, getString(R.string.diag_copied))
+        }
+
         bindSwitch(R.id.sw_notification, prefs.notificationAction) {
             prefs.notificationAction = it
             if (it && Build.VERSION.SDK_INT >= 33 &&

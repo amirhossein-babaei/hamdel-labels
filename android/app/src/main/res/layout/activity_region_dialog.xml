@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <TextView android:id="@+id/region_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/region_title" android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+        <TextView android:id="@+id/region_info" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingTop="8dp" android:paddingBottom="12dp" android:textAppearance="?attr/textAppearanceBodyLarge" />
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/layout_region_label"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/label_field">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_region_label"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp"
+                android:inputType="textCapSentences" android:imeOptions="actionNext" android:maxLength="500" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:hint="@string/hint_field">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_region_hint"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp"
+                android:inputType="textCapSentences" android:imeOptions="actionNext" android:maxLength="1000" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <CheckBox android:id="@+id/cb_this_screen" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:minHeight="48dp" android:textSize="18sp" android:text="@string/region_this_screen" />
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/layout_screen_name"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:hint="@string/region_screen_name">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/input_screen_name"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp"
+                android:inputType="textCapSentences" android:imeOptions="actionDone" android:maxLength="200" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <CheckBox android:id="@+id/cb_joystick" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:minHeight="48dp" android:textSize="18sp" android:text="@string/region_joystick" />
+        <RadioGroup android:id="@+id/hold_group" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:contentDescription="@string/region_hold_time">
+            <RadioButton android:id="@+id/hold_short" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/hold_short" />
+            <RadioButton android:id="@+id/hold_medium" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/hold_medium" />
+            <RadioButton android:id="@+id/hold_long" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="18sp" android:text="@string/hold_long" />
+        </RadioGroup>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:paddingTop="16dp">
+            <com.google.android.material.button.MaterialButton android:id="@+id/btn_region_save"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:text="@string/save" android:layout_marginEnd="8dp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btn_region_cancel"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="56dp" android:text="@string/cancel" />
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/btn_region_delete"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:minHeight="56dp" android:text="@string/delete_label" android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>

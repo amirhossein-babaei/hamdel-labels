@@ -53,7 +53,7 @@ class MainActivity : BaseActivity() {
         findViewById<MaterialButton>(R.id.btn_enable).setText(if (on) R.string.open_a11y_settings else R.string.enable_service)
         findViewById<MaterialCardView>(R.id.card_status).setCardBackgroundColor(
             getColor(if (on) R.color.status_on_bg else R.color.status_off_bg))
-        val n = LabelStore.get(this).pack.labelCount
+        val n = LabelStore.get(this).pack.let { it.labelCount + it.regionCount }
         val count = if (resources.configuration.locales[0].language == "fa") HLabelsParser.faNum(n) else n.toString()
         val review = reviewCount(this, LabelStore.get(this).pack)
         val reviewText = if (review == 0) "" else " " + getString(R.string.label_count_review,

@@ -91,7 +91,12 @@ data class OverlaySpec(
     /** Keys of the controls before and after this one in reading order, to continue a swipe that leaves the overlay. */
     val prevKey: String?,
     val nextKey: String?,
+    /** Extra actions for the screen reader's actions menu. (Game mode has its own layer since 0.1.3: GameSurface.kt.) */
+    val customActions: List<CustomAction> = emptyList(),
 )
+
+/** One extra action of an overlay: [id] is a resource id, [label] what the screen reader says. */
+data class CustomAction(val id: Int, val label: String)
 
 object OverlayPlanner {
     private val ROLES = setOf(

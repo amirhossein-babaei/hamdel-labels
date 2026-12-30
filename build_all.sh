@@ -34,10 +34,10 @@ GRADLE_BIN="${GRADLE_BIN:-./gradlew}"
 (cd android && "$GRADLE_BIN" "${GRADLE_ARGS[@]}")
 APK_IN=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
 APK="dist/HamdelLabels-$VERSION.apk"
-if [ -n "${HAMDEL_KEY_PROPS:-}" ]; then
+if [ -n "${HAMDEL_KEY_PROPS:-}" ] && [ -f "$HAMDEL_KEY_PROPS" ]; then
   tools/sign_apk.sh "$APK_IN" "$APK" "$HAMDEL_KEY_PROPS"
 else
-  echo "WARNING: HAMDEL_KEY_PROPS not set, the APK is left unsigned." >&2
+  echo "WARNING: HAMDEL_KEY_PROPS not set (or no such file), the APK is left unsigned." >&2
   cp "$APK_IN" "$APK"
 fi
 # Checksum published next to the APK; the app's updater refuses an APK whose SHA-256 differs.
