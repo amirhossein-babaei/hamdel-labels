@@ -18,6 +18,13 @@ MATCH_FIELDS = ("resourceId", "className", "text", "contentDescription", "indexP
 PACK_FIELDS = ("name", "description", "author", "language", "created", "updated")
 FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹"
 _INDEX_PATH = re.compile(r"^[0-9]+(/[0-9]+)*$")
+TARGET_FIELDS = ("platform", "app", "appVersion", "labels", "game")
+# Optional "game" section of a target (game mode labels on screen places, made by the Android app).
+# NVDA does not use it, but keeps it exactly as it is, so a file shared from Android loses nothing here.
+GAME_VERSION = 1
+ORIENTATIONS = ("portrait", "landscape")
+DIRECTIONS = ("up", "down", "left", "right")
+_HASH = re.compile(r"^[0-9a-f]{16}$")
 
 
 def fa_num(n):
@@ -101,7 +108,7 @@ def validate(d):
 			continue
 		app = t.get("app") if _is_str(t.get("app")) else ""
 		for k in t:
-			if k not in ("platform", "app", "appVersion", "labels"):
+			if k not in TARGET_FIELDS:
 				add(tp + "." + k, "فیلد ناشناخته «%s» در برنامه‌ی شماره‌ی %s." % (k, tn), 'Unknown field "%s" in target %d.' % (k, ti + 1))
 		if t.get("platform") not in PLATFORMS:
 			add(tp + ".platform", "سکوی برنامه‌ی شماره‌ی %s باید android یا windows یا web باشد." % tn,
@@ -113,6 +120,8 @@ def validate(d):
 		labels = t.get("labels")
 		app_fa = app or tn
 		app_en = app or "target %d" % (ti + 1)
+		if "game" in t:
+			e.extend(validate_game(t["game"], tp + ".game", " در برنامه‌ی " + app_fa, " in " + app_en))
 		if not isinstance(labels, list):
 			add(tp + ".labels", "برنامه‌ی %s فهرست برچسب ندارد." % app_fa, "Target %s has no labels list." % app_en)
 			continue
@@ -143,6 +152,96 @@ def validate(d):
 			ip = m.get("indexPath")
 			if _is_str(ip) and not _INDEX_PATH.match(ip):
 				add(lp + ".match.indexPath", "مسیر indexPath در برچسب شماره‌ی %s%s باید مثل 0/2/1 باشد." % (ln, where), "indexPath in label %d%s must look like 0/2/1." % (li + 1, where_en))
+	return e
+
+
+def _num(v):
+	return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def validate_game(g, path, where, where_en):
+	"""Check the optional "game" section of a target (same rules as the Android app). A newer version is not checked."""
+	e = []
+	add = lambda p, fa, en: e.append(Problem(p, fa, en))
+	if not isinstance(g, dict):
+		add(path, "بخش بازی (game)%s درست نیست." % where, "The game section%s is not an object." % where_en)
+		return e
+	v = g.get("version")
+	if not _num(v) or v < 1 or v != int(v):
+		add(path + ".version", "نسخه‌ی بخش بازی%s باید عدد صحیح باشد." % where, "The game section%s needs a whole version number." % where_en)
+		return e
+	if v > GAME_VERSION:
+		return e  # newer than this reader: kept as it is, not checked
+	ids = set()
+	screens = g.get("screens")
+	if screens is not None and not isinstance(screens, list):
+		add(path + ".screens", "فهرست صفحه‌های بازی%s درست نیست." % where, "The game screens list%s is not a list." % where_en)
+	for i, s in enumerate(screens if isinstance(screens, list) else []):
+		n, p = fa_num(i + 1), "%s.screens[%d]" % (path, i)
+		if not isinstance(s, dict):
+			add(p, "صفحه‌ی بازی شماره‌ی %s%s درست نیست." % (n, where), "Game screen %d%s is not an object." % (i + 1, where_en))
+			continue
+		sid = s.get("id")
+		if not _is_str(sid) or not sid.strip():
+			add(p + ".id", "صفحه‌ی بازی شماره‌ی %s%s شناسه ندارد." % (n, where), "Game screen %d%s has no id." % (i + 1, where_en))
+		elif sid in ids:
+			add(p + ".id", "شناسه‌ی صفحه‌ی بازی «%s»%s تکراری است." % (sid, where), 'Game screen id "%s"%s is used twice.' % (sid, where_en))
+		else:
+			ids.add(sid)
+		if not _is_str(s.get("hash")) or not _HASH.match(s.get("hash")):
+			add(p + ".hash", "اثر صفحه‌ی بازی شماره‌ی %s%s باید ۱۶ رقم هگز باشد." % (n, where), "Game screen %d%s hash must be 16 hex digits." % (i + 1, where_en))
+		if "name" in s and not _is_str(s["name"]):
+			add(p + ".name", "نام صفحه‌ی بازی شماره‌ی %s%s باید متن باشد." % (n, where), "Game screen %d%s name must be text." % (i + 1, where_en))
+		if "orientation" in s and s["orientation"] not in ORIENTATIONS:
+			add(p + ".orientation", "جهت صفحه‌ی بازی شماره‌ی %s%s باید portrait یا landscape باشد." % (n, where),
+				"Game screen %d%s orientation must be portrait or landscape." % (i + 1, where_en))
+	regions = g.get("regions")
+	if regions is not None and not isinstance(regions, list):
+		add(path + ".regions", "فهرست برچسب‌های مکانی%s درست نیست." % where, "The region labels list%s is not a list." % where_en)
+	rids = set()
+	for i, r in enumerate(regions if isinstance(regions, list) else []):
+		n, p = fa_num(i + 1), "%s.regions[%d]" % (path, i)
+		if not isinstance(r, dict):
+			add(p, "برچسب مکانی شماره‌ی %s%s درست نیست." % (n, where), "Region label %d%s is not an object." % (i + 1, where_en))
+			continue
+		rid = r.get("id")
+		if not _is_str(rid) or not rid.strip():
+			add(p + ".id", "برچسب مکانی شماره‌ی %s%s شناسه ندارد." % (n, where), "Region label %d%s has no id." % (i + 1, where_en))
+		elif rid in rids:
+			add(p + ".id", "شناسه‌ی برچسب مکانی «%s»%s تکراری است." % (rid, where), 'Region label id "%s"%s is used twice.' % (rid, where_en))
+		else:
+			rids.add(rid)
+		label = r.get("label")
+		if not _is_str(label) or not label.strip():
+			add(p + ".label", "برچسب مکانی شماره‌ی %s%s متن ندارد." % (n, where), "Region label %d%s has no text." % (i + 1, where_en))
+		elif len(label) > 500:
+			add(p + ".label", "متن برچسب مکانی شماره‌ی %s%s بیشتر از ۵۰۰ حرفه." % (n, where), "Region label %d%s is longer than 500 characters." % (i + 1, where_en))
+		for k, mx in (("hint", 1000), ("role", 100)):
+			if k in r and not _is_str(r[k]):
+				add(p + "." + k, "فیلد «%s» در برچسب مکانی شماره‌ی %s%s باید متن باشد." % (k, n, where), 'Field "%s" in region label %d%s must be text.' % (k, i + 1, where_en))
+			elif k in r and len(r[k]) > mx:
+				add(p + "." + k, "فیلد «%s» در برچسب مکانی شماره‌ی %s%s خیلی بلنده." % (k, n, where), 'Field "%s" in region label %d%s is too long.' % (k, i + 1, where_en))
+		x, y, w, h = (r.get(k) for k in ("x", "y", "w", "h"))
+		if not (all(_num(q) for q in (x, y, w, h)) and x >= 0 and y >= 0 and w > 0 and h > 0 and x + w <= 1.0001 and y + h <= 1.0001):
+			add(p + ".x", "جای برچسب مکانی شماره‌ی %s%s باید x، y، w و h بین ۰ و ۱ داشته باشه و از صفحه بیرون نزنه." % (n, where),
+				"Region label %d%s needs x, y, w and h between 0 and 1, inside the screen." % (i + 1, where_en))
+		if "orientation" in r and r["orientation"] not in ORIENTATIONS:
+			add(p + ".orientation", "جهت برچسب مکانی شماره‌ی %s%s باید portrait یا landscape باشد." % (n, where),
+				"Region label %d%s orientation must be portrait or landscape." % (i + 1, where_en))
+		if "screen" in r and (not _is_str(r["screen"]) or r["screen"] not in ids):
+			add(p + ".screen", "برچسب مکانی شماره‌ی %s%s به صفحه‌ای اشاره می‌کنه که توی فایل نیست." % (n, where),
+				"Region label %d%s refers to a screen that is not in the file." % (i + 1, where_en))
+		if "drag" in r:
+			d = r["drag"]
+			ok = isinstance(d, dict)
+			dirs = d.get("directions") if ok else None
+			ms = d.get("durationMs") if ok else None
+			dist = d.get("distance") if ok else None
+			ok = ok and isinstance(dirs, list) and 1 <= len(dirs) <= 4 and all(x2 in DIRECTIONS for x2 in dirs) \
+				and _num(ms) and 50 <= ms <= 10000 and (dist is None or (_num(dist) and 0 < dist <= 1))
+			if not ok:
+				add(p + ".drag", "کشیدنِ برچسب مکانی شماره‌ی %s%s باید جهت (up/down/left/right) و زمان ۵۰ تا ۱۰۰۰۰ میلی‌ثانیه داشته باشه." % (n, where),
+					"The drag of region label %d%s needs directions (up/down/left/right) and 50 to 10000 ms." % (i + 1, where_en))
 	return e
 
 
@@ -206,6 +305,9 @@ def merge(mine, theirs, resolve="mine"):
 			if tt.get("appVersion"):
 				t["appVersion"] = tt["appVersion"]
 			out["targets"].append(t)
+		# Game labels (Android): kept as they are. Yours stay if you already have them for this app.
+		if "game" in tt and "game" not in t:
+			t["game"] = json.loads(json.dumps(tt["game"]))
 		for tl in tt["labels"]:
 			key = match_key(tl["match"])
 			idx = next((i for i, l in enumerate(t["labels"]) if match_key(l["match"]) == key), None)
@@ -290,8 +392,12 @@ class LabelStore(object):
 	def _load(self):
 		if not os.path.isfile(self.path):
 			return empty_pack("My Windows labels")
-		with io.open(self.path, "r", encoding="utf-8") as f:
-			pack, problems = parse(f.read())
+		try:
+			with io.open(self.path, "r", encoding="utf-8") as f:
+				pack, problems = parse(f.read())
+		except Exception:
+			# Unreadable file (permissions, broken encoding): start empty instead of failing to load the add-on.
+			pack = None
 		if pack is None:
 			try:
 				os.replace(self.path, self.path + ".broken")
@@ -341,7 +447,7 @@ class LabelStore(object):
 		with self._lock:
 			if label in target["labels"]:
 				target["labels"].remove(label)
-			if not target["labels"] and target in self.pack["targets"]:
+			if not target["labels"] and "game" not in target and target in self.pack["targets"]:
 				self.pack["targets"].remove(target)
 			self.save()
 

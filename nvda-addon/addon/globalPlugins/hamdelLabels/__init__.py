@@ -32,7 +32,7 @@ def _read_addon_version():
 			return m.group(1)
 	except Exception:
 		pass
-	return "0.1.2"
+	return "0.1.3"
 
 
 ADDON_VERSION = _read_addon_version()
@@ -66,17 +66,29 @@ def app_name(obj):
 		name = obj.appModule.appName
 	except Exception:
 		return None
+	if not isinstance(name, str):
+		return None
 	if not name:
 		return None
 	return name if name.lower().endswith(".exe") else name + ".exe"
 
 
 def role_name(obj):
-	r = getattr(obj, "role", None)
+	r = _prop(obj, "role")
 	n = getattr(r, "name", None)
 	if n:
 		return n.lower()
 	return str(r) if r is not None else None
+
+
+def _prop(obj, name):
+	"""An NVDA object property, or None. NVDA properties may raise more than AttributeError: most UIA and plain
+	MSAA objects raise NotImplementedError for indexInParent, and some raise COMError, so getattr(obj, name, None)
+	is not enough (that was why NVDA+Shift+L did nothing in most programs)."""
+	try:
+		return getattr(obj, name, None)
+	except Exception:
+		return None
 
 
 def index_path(obj):
@@ -84,14 +96,11 @@ def index_path(obj):
 	path = []
 	cur = obj
 	for _ in range(MAX_DEPTH):
-		try:
-			parent = cur.parent
-		except Exception:
-			parent = None
-		if parent is None or getattr(parent, "windowClassName", None) == "#32769":  # desktop
+		parent = _prop(cur, "parent")
+		if parent is None or _prop(parent, "windowClassName") == "#32769":  # desktop
 			break
-		idx = getattr(cur, "indexInParent", None)
-		if idx is None:
+		idx = _prop(cur, "indexInParent")
+		if not isinstance(idx, int) or isinstance(idx, bool):
 			try:
 				idx = parent.children.index(cur)
 			except Exception:
@@ -104,10 +113,10 @@ def index_path(obj):
 def describe(obj, with_path=True):
 	"""Plain properties of an NVDA object, used for matching and for new labels."""
 	d = {}
-	aid = getattr(obj, "UIAAutomationId", None)
-	if aid:
+	aid = _prop(obj, "UIAAutomationId")
+	if aid and isinstance(aid, str):
 		d["automationId"] = aid
-	wc = getattr(obj, "windowClassName", None)
+	wc = _prop(obj, "windowClassName")
 	if wc:
 		d["windowClass"] = wc
 	rn = role_name(obj)
@@ -172,24 +181,37 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		except Exception:
 			pass
 
+	# NVDA+Shift+L. Since NVDA 2026.2 the built-in Magnifier also has NVDA+Shift+L ("show an overview of the entire
+	# screen"). Add-on scripts are found before NVDA's own commands, so this one wins while the add-on runs; anyone who
+	# prefers the Magnifier command can move ours in NVDA menu > Preferences > Input gestures > Hamdel Labels.
 	@script(
 		description=_t("fa", "scriptDesc") + " / " + _t("en", "scriptDesc"),
+		category="Hamdel Labels",
 		gesture="kb:NVDA+shift+l",
 	)
 	def script_labelThis(self, gesture):
-		obj = api.getFocusObject()
-		nav = api.getNavigatorObject()
-		# Prefer the navigator object when the user moved it with object navigation.
-		if nav is not None and nav is not obj and getattr(nav, "appModule", None) is getattr(obj, "appModule", None):
-			obj = nav
-		app = app_name(obj) if obj is not None else None
-		if not app:
-			ui.message(tr("noFocus"))
-			return
-		desc = describe(obj)
-		existing = core.best_label(self.store.labels_for_app(app), desc)
-		from . import dialogs
-		dialogs.ask_label(self, obj, app, desc, existing)
+		try:
+			obj = api.getFocusObject()
+			nav = api.getNavigatorObject()
+			# Prefer the navigator object when the user moved it with object navigation.
+			if nav is not None and nav is not obj and _prop(nav, "appModule") is _prop(obj, "appModule"):
+				obj = nav
+			app = app_name(obj) if obj is not None else None
+			if not app:
+				ui.message(tr("noFocus"))
+				return
+			desc = describe(obj)
+			existing = core.best_label(self.store.labels_for_app(app), desc)
+			from . import dialogs
+			dialogs.ask_label(self, obj, app, desc, existing)
+		except Exception:
+			# Never fail in silence: say something, and leave the details in NVDA's log.
+			try:
+				from logHandler import log
+				log.exception("Hamdel Labels: NVDA+Shift+L failed")
+			except Exception:
+				pass
+			ui.message(tr("scriptFailed"))
 
 	def save_label(self, obj, app, desc, text, hint, existing=None):
 		"""Store a label and apply it right away. Returns the label dict."""

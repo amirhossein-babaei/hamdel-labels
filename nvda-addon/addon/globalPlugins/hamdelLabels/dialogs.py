@@ -50,8 +50,11 @@ class LabelDialog(wx.Dialog):
 		self.hintEdit = helper.addLabeledControl(tr("hintField"), wx.TextCtrl)
 		self.hintEdit.SetValue(hint or "")
 		buttons = helper.addDialogDismissButtons(self.CreateButtonSizer(wx.OK | wx.CANCEL))
-		self.FindWindowById(wx.ID_OK).SetLabel(tr("save"))
-		self.FindWindowById(wx.ID_CANCEL).SetLabel(tr("cancel"))
+		# Search only this dialog (wx.Window.FindWindowById without a parent looks through every NVDA window).
+		for bid, key in ((wx.ID_OK, "save"), (wx.ID_CANCEL, "cancel")):
+			b = wx.Window.FindWindowById(bid, self)
+			if b is not None:
+				b.SetLabel(tr(key))
 		self.Bind(wx.EVT_BUTTON, self.onOk, id=wx.ID_OK)
 		main.Add(helper.sizer, border=guiHelper.BORDER_FOR_DIALOGS, flag=wx.ALL)
 		main.Fit(self)
@@ -70,22 +73,34 @@ class LabelDialog(wx.Dialog):
 
 def ask_label(plugin, obj, app, desc, existing):
 	def show():
-		kind = desc.get("controlType") or ""
-		info = tr("dialogInfo", kind=kind, app=app)
-		if not desc.get("automationId"):
-			info += "\n" + tr("noId")
-		d = LabelDialog(gui.mainFrame, info, existing["label"] if existing else "", existing.get("hint", "") if existing else "")
-		gui.mainFrame.prePopup()
 		try:
-			if d.ShowModal() == wx.ID_OK:
-				text = d.labelEdit.GetValue().strip()
-				hint = d.hintEdit.GetValue().strip()
-				plugin.save_label(obj, app, desc, text, hint, existing)
-				wx.CallLater(300, ui.message, tr("saved", x=text))
-		finally:
-			d.Destroy()
-			gui.mainFrame.postPopup()
+			_show_label_dialog(plugin, obj, app, desc, existing)
+		except Exception:
+			try:
+				from logHandler import log
+				log.exception("Hamdel Labels: label dialog failed")
+			except Exception:
+				pass
+			ui.message(tr("scriptFailed"))
 	wx.CallAfter(show)
+
+
+def _show_label_dialog(plugin, obj, app, desc, existing):
+	kind = desc.get("controlType") or ""
+	info = tr("dialogInfo", kind=kind, app=app)
+	if not desc.get("automationId"):
+		info += "\n" + tr("noId")
+	d = LabelDialog(gui.mainFrame, info, existing["label"] if existing else "", existing.get("hint", "") if existing else "")
+	gui.mainFrame.prePopup()
+	try:
+		if d.ShowModal() == wx.ID_OK:
+			text = d.labelEdit.GetValue().strip()
+			hint = d.hintEdit.GetValue().strip()
+			plugin.save_label(obj, app, desc, text, hint, existing)
+			wx.CallLater(300, ui.message, tr("saved", x=text))
+	finally:
+		d.Destroy()
+		gui.mainFrame.postPopup()
 
 
 class ConflictDialog(wx.Dialog):
@@ -332,6 +347,12 @@ class HamdelSettingsPanel(settingsDialogs.SettingsPanel):
 		c["language"] = "en" if self.langChoice.GetSelection() == 1 else "fa"
 
 
+def _open_settings():
+	# popupSettingsDialog is the public name (NVDA 2024.1+); _popupSettingsDialog is gone when deprecated APIs are off.
+	popup = getattr(gui.mainFrame, "popupSettingsDialog", None) or getattr(gui.mainFrame, "_popupSettingsDialog")
+	popup(settingsDialogs.NVDASettingsDialog, HamdelSettingsPanel)
+
+
 def setup(plugin):
 	tools = gui.mainFrame.sysTrayIcon.toolsMenu
 	menu = wx.Menu()
@@ -340,7 +361,7 @@ def setup(plugin):
 		("import", lambda e: wx.CallAfter(do_import, plugin)),
 		("exportAll", lambda e: wx.CallAfter(do_export, plugin)),
 		("exportApp", lambda e: wx.CallAfter(do_export, plugin, plugin.last_app)),
-		("settings", lambda e: wx.CallAfter(gui.mainFrame._popupSettingsDialog, settingsDialogs.NVDASettingsDialog, HamdelSettingsPanel)),
+		("settings", lambda e: wx.CallAfter(_open_settings)),
 		("about", lambda e: _show(lambda: AboutDialog(gui.mainFrame))),
 	)
 	for key, handler in entries:

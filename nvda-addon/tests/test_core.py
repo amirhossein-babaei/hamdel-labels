@@ -100,3 +100,47 @@ def test_store_roundtrip_and_broken_file(tmp_path):
     open(path, "w").write("{broken")
     s3 = core.LabelStore(path)
     assert s3.pack["targets"] == [] and os.path.exists(path + ".broken")
+
+
+def game_pack():
+    d = base()
+    d["targets"].append({"platform": "android", "app": "com.game", "labels": [], "game": {
+        "version": 1,
+        "screens": [{"id": "s1", "hash": "0123456789abcdef", "name": "Menu", "orientation": "landscape"}],
+        "regions": [{"id": "r1", "screen": "s1", "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.1, "label": "Play",
+                     "drag": {"directions": ["up", "down"], "durationMs": 800}, "futureField": 1}]}})
+    return d
+
+
+def test_game_section_accepted():
+    pack, problems = core.parse(json.dumps(game_pack()))
+    assert pack is not None, problems
+
+
+def test_game_section_newer_version_ignored():
+    d = game_pack(); d["targets"][1]["game"] = {"version": 7, "anything": [1, 2]}
+    assert core.parse(json.dumps(d))[0] is not None
+
+
+def test_game_section_problems():
+    d = game_pack()
+    g = d["targets"][1]["game"]
+    g["regions"].append(dict(g["regions"][0]))          # duplicate id
+    g["regions"].append({"id": "r3", "x": 0.9, "y": 0, "w": 0.5, "h": 0.1, "label": "x" * 501, "screen": "nope"})
+    g["screens"][0]["hash"] = "XYZ"
+    paths = sorted(p.path for p in core.validate(d))
+    assert paths == ["targets[1].game.regions[1].id", "targets[1].game.regions[2].label", "targets[1].game.regions[2].screen",
+                     "targets[1].game.regions[2].x", "targets[1].game.screens[0].hash"], paths
+    assert core.validate({**d, "targets": [{**d["targets"][1], "game": []}]})[0].path == "targets[0].game"
+
+
+def test_merge_keeps_game_section():
+    mine = base()
+    out, stats = core.merge(mine, game_pack())
+    t = core.find_target(out, "android", "com.game")
+    assert t["game"]["regions"][0]["label"] == "Play"
+    # yours stays when you already have one
+    other = game_pack(); other["targets"][1]["game"]["regions"][0]["label"] = "Other"
+    out2, _ = core.merge(out, other)
+    assert core.find_target(out2, "android", "com.game")["game"]["regions"][0]["label"] == "Play"
+    assert core.parse(core.export_pack(out2))[0] is not None
