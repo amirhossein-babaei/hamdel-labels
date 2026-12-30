@@ -220,11 +220,11 @@ def install_help_html():
        ["فایل hamdelLabels.nvda-addon را دانلود کنید.",
         "در ویندوز روی فایل Enter بزنید (یا در NVDA از منوی ابزارها، «فروشگاه افزونه‌ها» و بعد «نصب از منبع خارجی» را بزنید و فایل را انتخاب کنید).",
         "نصب را تأیید کنید و بگذارید NVDA دوباره راه‌اندازی شود.",
-        "روی کنترل بی‌نام بروید و NVDA+Shift+L را بزنید."],
+        "روی کنترل بی‌نام بروید و NVDA+Shift+L را بزنید. (NVDA از ۲۰۲۶٫۲ یه فرمان ذره‌بین هم روی همین کلید داره؛ وقتی افزونه نصبه، کلید مال افزونه‌ست و از Input gestures می‌شه عوضش کرد.)"],
        ["Download hamdelLabels.nvda-addon.",
         "Press Enter on the file in Windows (or in NVDA open Tools, Add-on store, then Install from external source, and pick the file).",
         "Confirm the install and let NVDA restart.",
-        "Move to an unlabeled control and press NVDA+Shift+L."])}
+        "Move to an unlabeled control and press NVDA+Shift+L. (Since 2026.2 NVDA also has a Magnifier command on this key; while the add-on is installed the key is the add-on's, and you can change it in Input gestures.)"])}
   {sec("help-chrome", "Chrome و Edge: نصب افزونه", "Chrome and Edge: installing the extension",
        ["فایل hamdel-labels-web-chrome.zip را دانلود و در یک پوشه‌ی ثابت باز (Extract) کنید. آن پوشه را پاک نکنید.",
         "در نوار آدرس chrome://extensions (در Edge: edge://extensions) را باز کنید.",
@@ -265,6 +265,9 @@ def build():
         ("share", "هم‌رسانی آسان", "Easy sharing",
          "بسته‌ی برچسب یک برنامه را در تلگرام برای دوستانتان بفرستید تا آن‌ها هم از کار شما استفاده کنند.",
          "Send a label pack for an app on Telegram so your friends can use your work too."),
+        ("eye", "حالت بازی", "Game mode",
+         "توی بازی‌هایی که TalkBack چیزی نمی‌خونه، مثل بازی‌های Unity، صفحه همین‌جا روی گوشیت خونده می‌شه و هر کلمه و دکمه سر جای خودش لمس‌کردنی می‌شه. اندروید ۱۱ یا بالاتر.",
+         "In games where TalkBack reads nothing, such as Unity games, the screen is read right on your phone and every word and button becomes touchable where it is. Android 11 or later."),
     ]
     feat = "".join(f"""<div class="card"><div class="icon">{ICON[i]}</div><h3>{T(a, b)}</h3><p>{T(c, d)}</p></div>""" for i, a, b, c, d in features)
     body = f"""

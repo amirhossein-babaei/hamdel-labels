@@ -98,7 +98,7 @@
     <string name="status_icon_desc">Service status</string>
     <string name="privacy">Privacy and permissions</string>
     <string name="disclosure_title">Please read before turning on the service</string>
-    <string name="disclosure_body">Hamdel Labels uses an Android accessibility service to speak the names you gave to unlabeled buttons.\n\nWhat the service reads:\n• Only the control you are on (the focused control): the app\'s package name, the control\'s resource id, type (class), text, description and its position on the screen.\n• In apps you made labels for, the controls on the screen are also looked at to find where a labeled button is, so an invisible layer with your name can sit exactly over it; TalkBack reads that layer.\n• This is used only to find a label you made yourself.\n\nWhat the service does not do:\n• It does not store screen content, messages, passwords or what you type.\n• It does not tap or change anything on the screen by itself. Only when you double-tap one of your names is the button under it pressed.\n• It sends nothing about your screen or your labels to the internet or anywhere else.\n\nGame mode (off unless you turn it on in Settings): while a game is in front, on Android 11 and later a screenshot is taken every few seconds and at once reduced in memory to a 64-bit fingerprint and thrown away, to recognise the game screen; no image is stored. A tap or swipe is sent to a point of the game only when you double tap one of your game labels or choose one of its actions. Read the screen runs only when you ask, on the phone itself.\n\nThe internet is used for one thing only: checking for and downloading a new version of this app from its project page on GitHub. Only the app version is asked for; no labels or other data are sent. You can turn off the automatic check in Settings.\n\nYour labels stay only in this app\'s private storage on your phone, unless you create and send a file yourself with Export and share.\n\nOther permissions: vibration (for feedback), notifications (for Label this and the update download progress), and installing apps (only to install a new version of Hamdel Labels itself, after the file is checked).</string>
+    <string name="disclosure_body">Hamdel Labels uses an Android accessibility service to speak the names you gave to unlabeled buttons.\n\nWhat the service reads:\n• Only the control you are on (the focused control): the app\'s package name, the control\'s resource id, type (class), text, description and its position on the screen.\n• In apps you made labels for, the controls on the screen are also looked at to find where a labeled button is, so an invisible layer with your name can sit exactly over it; TalkBack reads that layer.\n• This is used only to find a label you made yourself.\n\nWhat the service does not do:\n• It does not store screen content, messages, passwords or what you type.\n• It does not tap or change anything on the screen by itself. Only when you double-tap one of your names is the button under it pressed.\n• It sends nothing about your screen or your labels to the internet or anywhere else.\n\nGame mode (off unless you turn it on in Settings): on Android 11 and later, while a game is in front, the app takes a screenshot every second or two to notice when the screen changes, and reads the text on it right on your phone, so you can hear it with TalkBack and touch it where it is. The text is read automatically: when game mode starts, each time the screen changes, and shortly after each touch. Screenshots and text stay only in temporary memory; they are never stored or sent anywhere. A tap or swipe is sent to the game only when you double tap a game item or choose one of its actions. The Read the screen tile in Quick Settings reads the screen once, on the phone, only when you tap it.\n\nThe internet is used for one thing only: checking for and downloading a new version of this app from its project page on GitHub. Only the app version is asked for; no labels or other data are sent. You can turn off the automatic check in Settings.\n\nYour labels stay only in this app\'s private storage on your phone, unless you create and send a file yourself with Export and share.\n\nOther permissions: vibration (for feedback), notifications (for Label this and the update download progress), and installing apps (only to install a new version of Hamdel Labels itself, after the file is checked).</string>
     <string name="disclosure_agree">I understand, open accessibility settings</string>
     <string name="disclosure_later">Not now</string>
     <string name="dialog_blocked">This control belongs to \"%1$s\" (system bar, accessibility button, screen reader or this app) and cannot be named. Move to the unlabeled button in the app first, then use Label this.</string>
@@ -176,9 +176,8 @@ What\'s new:
     <string name="upd_started">Downloading version %1$s. Progress is announced every ten percent.</string>
     <string name="h_game">Game mode</string>
     <string name="game_mode_switch">Game mode (labels on screen places, for games and screens without controls)</string>
-    <string name="game_auto_switch">Turn game mode on by itself when a screen has nothing for the screen reader</string>
+    <string name="game_auto_switch">Turn game mode on by itself in games (only on sure signs of a game, such as Unity games)</string>
     <string name="game_announce_switch">Say the game screen\'s name (or \"Unknown screen\") when it changes</string>
-    <string name="game_help">In games the screen reader cannot read (Unity, 3D games and the like, e.g. Call of Duty Mobile), use Label this and choose Label a place on the screen. The screen is split into 25 cells; explore by touch or swipe through them, double tap to name that place, or double tap and hold to split the cell into 9 smaller parts. From then on TalkBack reads the name right there, and a double tap taps that point of the game (double tap and hold: long press; swipes for joysticks are in the actions menu). On Android 11 and later, game screens are recognised from a 64-bit fingerprint of a tiny screenshot; no image is stored or sent. Fast real-time games such as aiming in Call of Duty do not become fully playable with labels, but menus, buttons and reading text help. In addition, when game mode starts (for example in Unity games where TalkBack only says \"Game view\"), the screen is read automatically on the phone with Tesseract text recognition (Persian and English), and every word, line or single letter becomes touchable at its own place; swipe through them and double tap to tap there. It is read again when the screen changes (\"Read the screen again\" is in the actions menu). A \"Screen grid\" item is always at the top. For letter-wheel games such as Amirza: use \"Add to word\" on each letter in the actions menu (or turn word building mode on), then \"Submit word\" for one continuous swipe through those letters.</string>
     <string name="game_mode_on_for">Game mode on: %1$s.</string>
     <string name="game_unknown_screen">Unknown screen</string>
     <string name="game_mode_is_off">This screen has nothing for the screen reader. To label places on the screen, turn on Game mode in Hamdel Labels settings.</string>
@@ -189,9 +188,9 @@ What\'s new:
     <string name="dir_down">down</string>
     <string name="dir_left">left</string>
     <string name="dir_right">right</string>
-    <string name="grid_shown">Placement grid shown. Explore by touch or swipe through the cells. Double tap: label that place. Double tap and hold: split the cell into 9 smaller parts. Cancel is in the actions menu.</string>
+    <string name="grid_shown">Placement grid shown. Explore by touch or swipe through the cells. Double tap: label that place. Double tap and hold: split the cell into 9 smaller parts. Cancel the grid is in the actions menu.</string>
     <string name="grid_closed">Grid closed.</string>
-    <string name="grid_cell">Row %1$s, column %2$s</string>
+    <string name="grid_cell">Row %1$d, column %2$d</string>
     <string name="grid_cell_with">%1$s: %2$s</string>
     <string name="grid_part">Part: %1$s</string>
     <string name="grid_cancel">Cancel the grid</string>
@@ -232,15 +231,12 @@ What\'s new:
     <string name="auto_grid_hint">Double tap: split the screen into 25 cells to tap any place in the game</string>
     <string name="auto_read_again">Read the screen again</string>
     <string name="auto_read_again_hint">Double tap: reads the screen again and says everything on it</string>
-    <string name="auto_item_hint">read automatically</string>
-    <string name="auto_found">%1$d items found on the screen.</string>
-    <string name="auto_none_first">No text found on the screen. The screen grid is at the top of the screen.</string>
-    <string name="auto_new_screen">New screen, %1$d items.</string>
+    <string name="auto_none_first">No text found on the screen. The screen grid is at the end of the list.</string>
     <string name="grid_tap_shown">Screen grid shown. Double tap a cell to tap the game there. Double tap and hold: split the cell into 9 smaller parts. Label this place and Cancel grid are in the actions menu.</string>
     <string name="grid_label_here">Label this place</string>
     <string name="word_mode_on">Turn word building mode on</string>
     <string name="word_mode_off">Turn word building mode off</string>
-    <string name="word_mode_is_on">Word building mode on: double tap a letter to add it to the word. Submit word is at the top of the screen.</string>
+    <string name="word_mode_is_on">Word building mode on: double tap a letter to add it to the word. Submit word is at the end of the list.</string>
     <string name="word_mode_is_off">Word building mode off.</string>
     <string name="word_add">Add to word</string>
     <string name="word_submit">Submit word</string>
@@ -262,8 +258,24 @@ What\'s new:
     <string name="tap_300">300 ms (long)</string>
     <string name="touch_result_switch">Announce the touch result (for troubleshooting)</string>
     <string name="copy_diag">Copy game mode diagnostic log</string>
-    <string name="diag_copied">Diagnostic log copied. Paste it in a message to us.</string>
+    <string name="diag_copied">Log copied. Send it to us in Team Hamdel\'s Telegram channel: t.me/Akademi_hamdel</string>
     <string name="touch_sent">Touch sent</string>
     <string name="touch_cancelled">Touch cancelled</string>
     <string name="touch_failed">Touch did not go through</string>
+    <string name="game_help_1">Game mode is for games where TalkBack reads nothing, such as Unity games, 3D games, and games like Call of Duty Mobile.</string>
+    <string name="game_help_2">When a game opens, the screen is read right on your phone, and every word, line or letter becomes touchable at its own place. Swipe left and right through them and double tap to tap there.</string>
+    <string name="game_help_3">Read the screen again and Screen grid are at the end of the list. The grid splits the screen into 25 cells, so you can tap any place in the game.</string>
+    <string name="game_help_4">To name a place on the screen, use Label this and choose Label a place on the screen.</string>
+    <string name="game_help_5">For letter-wheel games such as Amirza: on each letter, choose Add to word in the actions menu, then Submit word.</string>
+    <string name="game_help_6">Tapping game buttons with TalkBack, and reading the screen, need Android 11 or later.</string>
+    <string name="game_help_7">Very fast games, such as aiming in shooting games, do not become fully playable with this, but menus and buttons work.</string>
+    <string name="grid_failed">The grid could not be shown. Try again.</string>
+    <string name="touch_needs_android11">On this Android version a touch does not reach the game while TalkBack is on. Tapping game buttons needs Android 11 or later.</string>
+    <string name="diag_confirm_title">Copy the diagnostic log</string>
+    <string name="diag_confirm">This log has: your phone model and Android version, your game mode settings, the package names of the apps you turned game mode on for, and short bits (up to 30 characters) of text from the game screen. It is not sent anywhere; it is only copied. If you like, send it to us in Team Hamdel\'s Telegram channel (t.me/Akademi_hamdel).</string>
+    <string name="diag_copy">Copy</string>
+    <string name="licenses">Licences</string>
+    <string name="licenses_title">Licences of the libraries in this app</string>
+    <plurals name="auto_found"><item quantity="one">%1$d item found on the screen.</item><item quantity="other">%1$d items found on the screen.</item></plurals>
+    <plurals name="auto_new_screen"><item quantity="one">New screen, %1$d item.</item><item quantity="other">New screen, %1$d items.</item></plurals>
 </resources>

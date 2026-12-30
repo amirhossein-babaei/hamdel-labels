@@ -1,4 +1,4 @@
-1d90259bf5174c5803cdcd8edd68ee7dca6b8ee9e5516a48ab6d9d36811beac9  HamdelLabels-0.1.2.apk
-2c7d1f051894c113793cb559327789b573a7ae4fd1f92266694f9546842f11b0  hamdelLabels-0.1.2.nvda-addon
-54bbfd872854e99cccb769c5cf05f291aac201ac10409c2bcd611e2245015624  hamdel-labels-web-chrome-0.1.2.zip
-97dfced0e6b45478145b33f2bd92ea348d8d7fa337373073704c93b434452570  hamdel-labels-web-firefox-0.1.2.zip
+08c59d4190f3454cefb98adffa16996b437905aaabf60e8bd17abd1598a8a5c6  HamdelLabels-0.1.3.apk
+ffac14ca78c496b40fbb6d0d75c83f3e941c3a2d0f049c2f10f94502efb8f525  hamdelLabels-0.1.3.nvda-addon
+5b0df1b98101abb5d92144b2df739f361b6e2d4343653a82a57e8a180b92c3bc  hamdel-labels-web-chrome-0.1.3.zip
+1a430f20fa3c8f74e83d7bfe7f3f662dd6ec53d59531cf4f7a4a0d8f4f558ee9  hamdel-labels-web-firefox-0.1.3.zip

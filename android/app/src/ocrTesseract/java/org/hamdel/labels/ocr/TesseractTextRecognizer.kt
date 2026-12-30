@@ -18,7 +18,7 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /**
- * Default text recognizer (0.1.3): Tesseract through Tesseract4Android (Apache-2.0), with the "fast" Persian and
+ * Default text recognizer: Tesseract through Tesseract4Android (Apache-2.0), with the "fast" Persian and
  * English models from tesseract-ocr/tessdata_fast (Apache-2.0) bundled in the APK as assets.
  * On first use the models are copied once into the app's private files (Tesseract needs real files).
  * Runs entirely on the phone; nothing is downloaded or sent.
@@ -34,8 +34,8 @@ class TesseractTextRecognizer(context: Context) : TextRecognizer {
     override val available = true
 
     @Synchronized
-    override fun recognize(bitmap: Bitmap, done: (List<TextBlock>?) -> Unit) {
-        val out = try { OcrPipeline(BitmapOps) { img, psm -> words(engine(), img, psm) }.read(bitmap) } catch (_: Throwable) { null }
+    override fun recognize(bitmap: Bitmap, quick: Boolean, done: (List<TextBlock>?) -> Unit) {
+        val out = try { OcrPipeline(BitmapOps) { img, psm -> words(engine(), img, psm) }.read(bitmap, quick) } catch (_: Throwable) { null }
         done(out)
     }
 

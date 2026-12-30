@@ -279,4 +279,16 @@ class UiTest {
             assertTrue(a.findViewById<TextView>(R.id.label_count).text.contains("نیاز به بررسی"))
         }
     }
+
+    @Test fun licencesScreenShowsEveryBundledLibraryAndIsAccessible() {
+        ActivityScenario.launch(org.hamdel.labels.ui.LicensesActivity::class.java).onActivity { a ->
+            val texts = allViews(a.window.decorView).filterIsInstance<TextView>().joinToString("\n") { it.text }
+            for (name in listOf("Tesseract4Android", "Leptonica", "libpng", "Independent JPEG Group", "tessdata_fast", "Apache License"))
+                assertTrue(name, texts.contains(name))
+            assertAccessible(a)
+        }
+        ActivityScenario.launch(AboutActivity::class.java).onActivity { a ->
+            assertEquals(View.VISIBLE, a.findViewById<View>(R.id.btn_licenses).visibility)
+        }
+    }
 }

@@ -19,7 +19,7 @@ class MlKitTextRecognizer(@Suppress("UNUSED_PARAMETER") context: Context) : Text
 
     override val available = true
 
-    override fun recognize(bitmap: Bitmap, done: (List<TextBlock>?) -> Unit) {
+    override fun recognize(bitmap: Bitmap, quick: Boolean, done: (List<TextBlock>?) -> Unit) {
         client.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { result ->
                 done(result.textBlocks.mapNotNull { b ->

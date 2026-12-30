@@ -18,6 +18,9 @@ val keyProps = Properties().apply {
 // versionCode = major*10000 + minor*100 + patch, so it always grows and every release installs over the last one.
 val versionProps = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
 val appVersionName = (project.findProperty("hamdelVersion") as String?) ?: versionProps.getProperty("versionName")
+// Test builds for testers (-PhamdelTestBuild=true) get their own application id, org.hamdel.labels.test, so they install
+// NEXT TO the real app (never over it, never in its way) and can be signed with any key. Releases never set this.
+val testBuild = (project.findProperty("hamdelTestBuild") as String?) == "true"
 val appVersionCode = appVersionName.split(".").map { it.toInt() }.let { (ma, mi, pa) ->
     require(mi < 100 && pa < 100) { "minor and patch must be below 100" }
     ma * 10000 + mi * 100 + pa
@@ -47,6 +50,7 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        if (testBuild) { applicationIdSuffix = ".test"; versionNameSuffix = "-test" }
         buildConfigField("String", "PROJECT_REPO", "\"$projectRepo\"")
     }
 
@@ -119,6 +123,14 @@ val fetchTessdata = tasks.register("fetchTessdata") {
     }
 }
 
+// Third-party licences (THIRD_PARTY_NOTICES.md at the repository root), bundled for About > Licences.
+val noticesOut = layout.buildDirectory.dir("generated/notices-assets").get().asFile
+val copyNotices = tasks.register<Copy>("copyNotices") {
+    from(rootProject.file("../THIRD_PARTY_NOTICES.md"))
+    into(noticesOut)
+}
+android.sourceSets.getByName("main").assets.srcDir(noticesOut)
+
 // Release notes of this version, bundled in the APK for the "What's new" screen when GitHub cannot be reached.
 // Single source: docs/release-notes/<version>.md at the repository root (also the GitHub release text).
 val notesOut = layout.buildDirectory.dir("generated/release-notes-assets").get().asFile
@@ -132,7 +144,7 @@ if (ocrEngine == "tesseract") {
     android.sourceSets.getByName("main").java.srcDir("src/ocrTesseract/java")
     android.sourceSets.getByName("main").assets.srcDir(tessdataOut)
 }
-tasks.named("preBuild") { dependsOn(copyReleaseNotes); if (ocrEngine == "tesseract") dependsOn(fetchTessdata) }
+tasks.named("preBuild") { dependsOn(copyReleaseNotes, copyNotices); if (ocrEngine == "tesseract") dependsOn(fetchTessdata) }
 
 // Robolectric normally downloads its Android jars. On machines without direct internet, put them in a folder
 // and set ROBOLECTRIC_DEPS=/that/folder (Robolectric then runs offline).

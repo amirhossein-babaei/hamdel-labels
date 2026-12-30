@@ -4,7 +4,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /*
- * How a game screenshot is read (0.1.3, second fix: "it reads only half"). Plain Kotlin over an abstract image, so
+ * How a game screenshot is read. Plain Kotlin over an abstract image, so
  * the steps and the merging of passes are unit-tested with a fake recognizer; the Tesseract recognizer supplies the
  * real image operations (Bitmap) and the real engine.
  *
@@ -17,6 +17,10 @@ import kotlin.math.roundToInt
  *     cropped (with a margin) and read again whole; the longer, surer reading wins.
  *  6. Passes are merged without doubles (overlapping boxes are one word).
  * Boxes always come back in screen pixels.
+ *
+ * A quick reading (the automatic re-reads after a tap or a screen change) does less, so weak phones keep up: the
+ * screenshot is enlarged at most [OcrPipeline.QUICK_MAX_SCALE] x, the inverted pass runs only on a dark screen, and
+ * nothing is read again. The first reading and "Read the screen again" are always full.
  */
 interface ImageOps<T> {
     fun width(img: T): Int
@@ -38,18 +42,18 @@ class OcrPipeline<T>(
     /** Words with boxes in the given image's pixels. */
     private val engine: (T, Psm) -> List<TextBlock>,
 ) {
-    fun read(screen: T): List<TextBlock> {
-        val factor = scaleFor(ops.width(screen), ops.height(screen))
+    fun read(screen: T, quick: Boolean = false): List<TextBlock> {
+        val factor = scaleFor(ops.width(screen), ops.height(screen)).let { if (quick) minOf(it, QUICK_MAX_SCALE) else it }
         val big = if (factor != 1f) ops.scale(screen, factor) else screen
         val prep = ops.grayContrast(big)
         if (big !== screen && big !== prep) ops.recycle(big)
         try {
             var words = engine(prep, Psm.SPARSE).map { it.scaled(1f / factor, 0, 0) }
-            if (ops.meanLuma(prep) < DARK_LUMA || OcrLayout.clean(words).size < FEW_WORDS) {
+            if (ops.meanLuma(prep) < DARK_LUMA || (!quick && OcrLayout.clean(words).size < FEW_WORDS)) {
                 val inv = ops.invert(prep)
                 try { words = mergePasses(words, engine(inv, Psm.SPARSE).map { it.scaled(1f / factor, 0, 0) }) } finally { ops.recycle(inv) }
             }
-            for (region in regionsToReread(words)) {
+            for (region in if (quick) emptyList() else regionsToReread(words)) {
                 val crop = pad(region, factor, ops.width(prep), ops.height(prep)) ?: continue
                 val img = ops.crop(prep, crop)
                 val again = try { engine(img, Psm.BLOCK) } finally { ops.recycle(img) }
@@ -73,6 +77,7 @@ class OcrPipeline<T>(
     companion object {
         const val TARGET_SHORT = 1600
         const val MAX_SCALE = 2f
+        const val QUICK_MAX_SCALE = 1.25f
         const val DARK_LUMA = 100
         const val FEW_WORDS = 6
         /** Lines read with a mean confidence below this are read again as one block. */

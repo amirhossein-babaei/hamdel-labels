@@ -129,6 +129,10 @@ data class GameSection(
     companion object {
         /** Version of the "game" section this app writes and understands. Newer sections are ignored, never rejected. */
         const val VERSION = 1
+        /** Longest texts a region label may have (as in spec/hlabels.schema.json). */
+        const val MAX_LABEL = 500
+        const val MAX_HINT = 1000
+        const val MAX_ROLE = 100
         val ORIENTATIONS = listOf("portrait", "landscape")
         private val HASH = Regex("^[0-9a-f]{16}$")
 
@@ -144,7 +148,7 @@ data class GameSection(
             if (g !is JSONObject) { e += Problem(path, "بخش بازی (game)$where درست نیست.", "The game section$whereEn is not an object."); return e }
             val v = g.opt("version")
             if (!(v is Number && v.toDouble() >= 1 && v.toDouble() == Math.floor(v.toDouble())))
-                { e += Problem("$path.version", "نسخه‌ی بخش بازی$where باید عدد درست باشد.", "The game section$whereEn needs a whole version number."); return e }
+                { e += Problem("$path.version", "نسخه‌ی بخش بازی$where باید عدد صحیح باشد.", "The game section$whereEn needs a whole version number."); return e }
             if ((v as Number).toInt() > VERSION) return e // newer: ignored by this reader
             val ids = HashSet<String>()
             val screens = g.opt("screens")
@@ -164,16 +168,25 @@ data class GameSection(
             }
             val regions = g.opt("regions")
             if (regions != null && regions !is JSONArray) e += Problem("$path.regions", "فهرست برچسب‌های مکانی$where درست نیست.", "The region labels list$whereEn is not a list.")
+            val regionIds = HashSet<String>()
             if (regions is JSONArray) for (i in 0 until regions.length()) {
                 val n = HLabelsParser.faNum(i + 1); val p = "$path.regions[$i]"
                 val r = regions.opt(i)
                 if (r !is JSONObject) { e += Problem(p, "برچسب مکانی شماره‌ی $n$where درست نیست.", "Region label ${i + 1}$whereEn is not an object."); continue }
                 val id = r.opt("id")
                 if (id !is String || id.isBlank()) e += Problem("$p.id", "برچسب مکانی شماره‌ی $n$where شناسه ندارد.", "Region label ${i + 1}$whereEn has no id.")
+                // Two labels with one id: editing or deleting one would touch the other.
+                else if (!regionIds.add(id)) e += Problem("$p.id", "شناسه‌ی برچسب مکانی «$id»$where تکراری است.", "Region label id \"$id\"$whereEn is used twice.")
                 val label = r.opt("label")
                 if (label !is String || label.isBlank()) e += Problem("$p.label", "برچسب مکانی شماره‌ی $n$where متن ندارد.", "Region label ${i + 1}$whereEn has no text.")
-                for (k in listOf("hint", "role")) if (r.has(k) && r.opt(k) !is String)
-                    e += Problem("$p.$k", "فیلد «$k» در برچسب مکانی شماره‌ی $n$where باید متن باشد.", "Field \"$k\" in region label ${i + 1}$whereEn must be text.")
+                else if (label.length > MAX_LABEL) e += Problem("$p.label", "متن برچسب مکانی شماره‌ی $n$where بیشتر از ۵۰۰ حرفه.", "Region label ${i + 1}$whereEn is longer than 500 characters.")
+                for ((k, max) in listOf("hint" to MAX_HINT, "role" to MAX_ROLE)) {
+                    val v = r.opt(k)
+                    if (r.has(k) && v !is String)
+                        e += Problem("$p.$k", "فیلد «$k» در برچسب مکانی شماره‌ی $n$where باید متن باشد.", "Field \"$k\" in region label ${i + 1}$whereEn must be text.")
+                    else if (v is String && v.length > max)
+                        e += Problem("$p.$k", "فیلد «$k» در برچسب مکانی شماره‌ی $n$where خیلی بلنده.", "Field \"$k\" in region label ${i + 1}$whereEn is too long.")
+                }
                 val nums = listOf("x", "y", "w", "h").map { k -> (r.opt(k) as? Number)?.toDouble() }
                 val (x, y, w, h) = nums
                 val okNums = x != null && y != null && w != null && h != null &&
@@ -223,7 +236,9 @@ data class GameSection(
         }
 
         /**
-         * Merge [theirs] into [mine]. Screens with the same hash and orientation are the same screen; other imported
+         * Merge [theirs] into [mine]. Screens of the same orientation whose hashes differ by at most
+         * [DHash.DEFAULT_THRESHOLD] bits are the same screen (the threshold used to recognise a screen: the same screen
+         * on another phone is almost never bit for bit the same); other imported
          * screens get a fresh id when theirs is taken. A region at the same place on the same screen is a duplicate when its
          * text is the same, and is skipped (mine kept) when the text differs. Returns the section and (added, kept, duplicates).
          */
@@ -231,7 +246,9 @@ data class GameSection(
             var cur = mine ?: GameSection()
             val idMap = HashMap<String, String>()
             for (s in theirs.screens) {
-                val same = cur.screens.firstOrNull { it.hash == s.hash && it.orientation == s.orientation }
+                val h = DHash.fromHex(s.hash)
+                val same = if (h == null) cur.screens.firstOrNull { it.hash == s.hash && it.orientation == s.orientation }
+                    else DHash.bestMatch(cur.screens.filter { it.orientation == s.orientation }, h, s.orientation)
                 if (same != null) { idMap[s.id] = same.id; continue }
                 val id = if (cur.screens.any { it.id == s.id }) cur.newScreenId() else s.id
                 cur = cur.upsertScreen(s.copy(id = id)); idMap[s.id] = id

@@ -62,6 +62,13 @@
       cols.appendChild(field(tr("برنامه یا دامنه", "App or domain"), t.app, function (v) { t.app = v; }, { ltr: true }));
       cols.appendChild(field(tr("نسخه‌ی برنامه (اختیاری)", "App version (optional)"), t.appVersion, function (v) { if (v) t.appVersion = v; else delete t.appVersion; }, { ltr: true }));
       fs.appendChild(cols);
+      // Game labels (labels on screen places, made by the Android app): not edited here, but always kept in the file.
+      if (t.game !== undefined) {
+        var gn = t.game && Array.isArray(t.game.regions) ? t.game.regions.length : 0;
+        fs.appendChild(el("p", { class: "note" }, tr(
+          "این برنامه " + Core.faNum(gn) + " برچسب بازی هم داره (برچسب روی یه جای صفحه، از حالت بازی اندروید). اینجا ویرایش نمی‌شن ولی دست‌نخورده توی فایل می‌مونن.",
+          "This app also has " + gn + " game labels (labels on a place of the screen, from Android game mode). They are not edited here, but they stay in the file as they are.")));
+      }
       t.labels.forEach(function (l, li) { fs.appendChild(renderLabel(t, l, li)); });
       var add = el("button", { type: "button", class: "btn" }, tr("افزودن برچسب به این برنامه", "Add a label to this app"));
       add.addEventListener("click", function () { t.labels.push({ match: { selector: "" }, label: "" }); render(); focusLast(fs); });

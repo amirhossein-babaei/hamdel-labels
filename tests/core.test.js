@@ -48,3 +48,30 @@ test("domain applies to subdomains only", () => {
   assert.ok(C.domainApplies("example.com", "a.b.example.com"));
   assert.ok(!C.domainApplies("example.com", "badexample.com"));
 });
+const gamePack = () => { const d = base(); d.targets.push({ platform: "android", app: "com.game", labels: [], game: {
+  version: 1, screens: [{ id: "s1", hash: "0123456789abcdef", name: "Menu", orientation: "landscape" }],
+  regions: [{ id: "r1", screen: "s1", x: 0.1, y: 0.2, w: 0.3, h: 0.1, label: "Play", drag: { directions: ["up"], durationMs: 800 }, futureField: 1 }] } }); return d; };
+test("game section is accepted and kept", () => {
+  const r = C.parse(JSON.stringify(gamePack())); assert.ok(r.ok, JSON.stringify(r.errors));
+  assert.equal(C.countRegions(r.data), 1);
+  const again = C.parse(C.exportPack(r.data)); assert.ok(again.ok); assert.equal(again.data.targets[1].game.regions[0].label, "Play");
+});
+test("newer game section version is kept unchecked", () => {
+  const d = gamePack(); d.targets[1].game = { version: 9, other: true }; assert.ok(C.parse(JSON.stringify(d)).ok);
+});
+test("game section problems", () => {
+  const d = gamePack(), g = d.targets[1].game;
+  g.regions.push(Object.assign({}, g.regions[0]));
+  g.regions.push({ id: "r3", x: 0.9, y: 0, w: 0.5, h: 0.1, label: "x".repeat(501), screen: "nope" });
+  g.screens[0].hash = "XYZ";
+  assert.deepEqual(C.validate(d).map(e => e.path).sort(), ["targets[1].game.regions[1].id", "targets[1].game.regions[2].label",
+    "targets[1].game.regions[2].screen", "targets[1].game.regions[2].x", "targets[1].game.screens[0].hash"]);
+  const bad = base(); bad.targets[0].game = []; assert.deepEqual(C.validate(bad).map(e => e.path), ["targets[0].game"]);
+});
+test("merge keeps game sections (yours first)", () => {
+  let r = C.merge(base(), gamePack(), "theirs");
+  assert.equal(C.findTarget(r.pack, "android", "com.game").game.regions[0].label, "Play");
+  const other = gamePack(); other.targets[1].game.regions[0].label = "Other";
+  r = C.merge(r.pack, other, "theirs");
+  assert.equal(C.findTarget(r.pack, "android", "com.game").game.regions[0].label, "Play");
+});

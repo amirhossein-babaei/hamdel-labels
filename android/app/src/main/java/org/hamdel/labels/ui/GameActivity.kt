@@ -113,7 +113,8 @@ class GameActivity : BaseActivity() {
         val appName = Ui.appLabel(this, pkg)
         val where = getString(R.string.region_where, percent(f[0] + f[2] / 2), percent(f[1] + f[3] / 2), appName)
         findViewById<TextView>(R.id.region_info).text = where
-        title.postDelayed({ title.announceForAccessibility(where) }, 300)
+        // Said once, as the window's title when it opens (an extra announcement made TalkBack read it twice).
+        setTitle(getString(R.string.region_title) + ". " + where)
 
         val labelField = findViewById<TextInputEditText>(R.id.input_region_label)
         val hintField = findViewById<TextInputEditText>(R.id.input_region_hint)
