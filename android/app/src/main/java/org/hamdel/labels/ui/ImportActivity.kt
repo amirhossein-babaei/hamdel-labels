@@ -94,6 +94,7 @@ class ImportActivity : BaseActivity() {
             p.info.author?.let { append("\n").append(getString(R.string.pack_author, it)) }
             p.info.description?.let { append("\n").append(it) }
             append("\n").append(getString(R.string.pack_counts, p.labelCount.toString(), p.targets.size.toString()))
+            if (p.regionCount > 0) append("\n").append(getString(R.string.pack_region_count, p.regionCount.toString()))
         }
         findViewById<TextView>(R.id.preview_text).text = info
         conflicts = Merger.conflicts(LabelStore.get(this).pack, p)
@@ -130,6 +131,8 @@ class ImportActivity : BaseActivity() {
         LabelStore.get(this).update { mine ->
             val r = Merger.merge(mine, p) { c -> choices[c.id] ?: Resolution.KEEP_MINE }
             summary = getString(R.string.import_done, r.added.toString(), r.replaced.toString(), r.kept.toString(), r.both.toString())
+            if (r.regionsAdded + r.regionsKept + r.regionsDuplicate > 0)
+                summary += " " + getString(R.string.import_regions_done, r.regionsAdded.toString(), r.regionsKept.toString())
             r.pack
         }
         incoming = null
