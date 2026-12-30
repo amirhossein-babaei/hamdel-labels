@@ -33,6 +33,9 @@
             <com.google.android.material.button.MaterialButton android:id="@+id/btn_copy_project" style="@style/Hamdel.Button.Tonal"
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
                 android:text="@string/project_copy" app:icon="@drawable/ic_copy" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btn_licenses" style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:minHeight="56dp" android:text="@string/licenses" app:icon="@drawable/ic_list" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="16dp"
                 android:gravity="center" android:text="@string/license_text" android:textAppearance="?attr/textAppearanceBodyMedium" />
         </LinearLayout>

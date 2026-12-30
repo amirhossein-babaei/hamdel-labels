@@ -1,0 +1,12 @@
+{
+  "format": "hamdel-labels",
+  "version": 1,
+  "pack": { "name": "Game sample" },
+  "targets": [
+    { "platform": "web", "app": "localhost", "labels": [ { "match": { "selector": "#demo-play" }, "label": "پخش" } ] },
+    { "platform": "android", "app": "com.example.game", "labels": [], "game": {
+      "version": 1,
+      "screens": [ { "id": "s1", "hash": "0123456789abcdef", "name": "منو", "orientation": "landscape" } ],
+      "regions": [ { "id": "r1", "screen": "s1", "x": 0.4, "y": 0.8, "w": 0.2, "h": 0.1, "orientation": "landscape", "label": "شروع" } ] } }
+  ]
+}

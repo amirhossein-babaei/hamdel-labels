@@ -184,6 +184,7 @@ class GameSurface(private val context: Context, private val cb: GameSurfaceView.
         "0x" + Integer.toHexString(p.flags) + if ((p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0) " (not touchable)" else " (touchable)"
     } ?: "none"
 
+    @SuppressLint("RtlHardcoded") // absolute screen position, never mirrored
     private fun params(box: Box, notTouchable: Boolean): WindowManager.LayoutParams {
         val lp = WindowManager.LayoutParams(
             box.width, box.height, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,

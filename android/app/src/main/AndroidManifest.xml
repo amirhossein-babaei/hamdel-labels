@@ -76,6 +76,7 @@
         <activity android:name=".ui.SettingsActivity" android:label="@string/settings" android:parentActivityName=".ui.MainActivity" />
         <activity android:name=".ui.AboutActivity" android:label="@string/about" android:parentActivityName=".ui.MainActivity" />
         <activity android:name=".ui.WhatsNewActivity" android:label="@string/whats_new_title" android:parentActivityName=".ui.MainActivity" />
+        <activity android:name=".ui.LicensesActivity" android:label="@string/licenses_title" android:parentActivityName=".ui.AboutActivity" />
         <activity android:name=".ui.DisclosureActivity" android:label="@string/privacy" android:parentActivityName=".ui.MainActivity" />
         <activity android:name=".ui.GameActivity" android:label="@string/game_menu_title"
             android:theme="@style/Theme.Hamdel.Dialog" android:excludeFromRecents="true"
@@ -102,7 +103,7 @@
         </service>
 
         <service android:name=".service.ReadScreenTileService" android:exported="true"
-            android:icon="@drawable/ic_label" android:label="@string/tile_read_screen"
+            android:icon="@drawable/ic_read_screen" android:label="@string/tile_read_screen"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

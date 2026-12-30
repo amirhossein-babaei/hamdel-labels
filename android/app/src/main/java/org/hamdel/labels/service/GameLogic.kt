@@ -4,7 +4,6 @@ import org.hamdel.labels.core.DHash
 import org.hamdel.labels.core.GameScreen
 import org.hamdel.labels.core.GameSection
 import org.hamdel.labels.core.RegionLabel
-import org.hamdel.labels.core.NodeDescriptor
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -76,14 +75,18 @@ data class NodeSummary(
 )
 
 object GameDetector {
-    /** Classes that draw a whole game themselves: Unity (old and new), OpenGL / Vulkan surfaces, Unreal and others. */
-    private val SURFACE_HINTS = listOf("SurfaceView", "GLSurfaceView", "TextureView", "UnityPlayer", "unity3d", "UnrealEngine", "GameActivity", "NativeActivity", "Cocos2dx", "GodotView")
+    /** Classes that draw a whole screen themselves (games, but also video players, camera, maps): only a hint. */
+    private val SURFACE_HINTS = listOf("SurfaceView", "GLSurfaceView", "TextureView", "UnityPlayer", "unity3d", "UnrealEngine", "NativeActivity", "Cocos2dx", "GodotView")
+
+    /** Class names only game engines use. A video player, the camera or a map never has these. */
+    private val ENGINE_HINTS = listOf("UnityPlayer", "unity3d", "UnrealEngine", "com.epicgames", "Cocos2dx", "GodotView", "org.godotengine", "com.badlogic.gdx")
 
     /**
      * Names game engines give their one drawing surface. Unity sets the content description "Game view" on its
      * player view, so TalkBack says "Game view" and nothing else: that is a placeholder, not something to read.
+     * (A plain "Game" is not here: a button or a list row may well be called that.)
      */
-    private val PLACEHOLDER_LABELS = setOf("game view", "gameview", "unity game view", "unityplayer", "surfaceview", "game", "godot", "cocos2dxglsurfaceview")
+    private val PLACEHOLDER_LABELS = setOf("game view", "gameview", "unity game view", "unityplayer", "godot", "cocos2dxglsurfaceview")
     const val MIN_COVER = 0.6
     /** A single node without children drawn over this much of the screen is a canvas (a game, not a control). */
     const val MIN_LEAF_COVER = 0.8
@@ -91,13 +94,15 @@ object GameDetector {
 
     fun isSurface(className: String?): Boolean = className != null && SURFACE_HINTS.any { className.contains(it) }
 
+    fun isEngine(className: String?): Boolean = className != null && ENGINE_HINTS.any { className.contains(it) }
+
     fun isPlaceholderLabel(label: CharSequence?): Boolean =
         label != null && label.toString().trim().lowercase(java.util.Locale.ROOT) in PLACEHOLDER_LABELS
 
     private fun covers(b: Box, screen: Box, fraction: Double) = b.intersect(screen).area >= screen.area * fraction
 
     /**
-     * A node that is the game's drawing surface: a surface class, a node named with an engine placeholder such as
+     * A node that is the screen's drawing surface: a surface class, a node named with an engine placeholder such as
      * "Game view", or a leaf (no children) drawn over most of the screen. Note: the screen reader usually gets
      * "android.view.View" as the class of a SurfaceView, so the class alone often cannot tell.
      */
@@ -108,8 +113,10 @@ object GameDetector {
 
     /**
      * True when this screen gives the screen reader (almost) nothing: no node at all, or one big drawing surface
-     * (SurfaceView, GLSurfaceView, TextureView, UnityPlayer, a node named "Game view" ...) covering most of the screen
-     * with at most [MAX_OTHER_READABLE] other things to read or press. [nodes] are the window's nodes, root first.
+     * covering most of the screen with at most [MAX_OTHER_READABLE] other things to read or press.
+     * Broad on purpose: used only when the user asked for something here ("Label this"), or for an app that the user
+     * or the app itself marked as a game ([isAutoGame]). A full-screen video, the camera, a map, a loading screen or an
+     * app without accessibility (a bank app) also look like this.
      */
     fun isGameScreen(nodes: List<NodeSummary>, screen: Box): Boolean {
         val visible = nodes.filter { it.visible && !it.box.isEmpty }
@@ -120,6 +127,25 @@ object GameDetector {
         if (canvas != null) return readable.count { it !== canvas } <= MAX_OTHER_READABLE
         // A window with nothing to read at all, drawn over most of the screen (e.g. a custom game view).
         return readable.isEmpty() && covers(visible.first().box, screen, MIN_COVER)
+    }
+
+    /**
+     * Should game mode switch itself on here (the automatic detection)? Only on sure signs of a game:
+     *  - a game engine's own surface (Unity's "Game view", UnityPlayer, Unreal, Godot, Cocos, libGDX) covering most of
+     *    the screen with at most [MAX_OTHER_READABLE] other things to read; or
+     *  - an app that says it is a game ([isGameApp]: its category in the system is "game") showing a screen with
+     *    nothing to read ([isGameScreen]).
+     * A plain SurfaceView / TextureView (video, camera, maps), an empty loading screen or an app without accessibility
+     * never switches it on by itself; for those the user can turn on "Game mode for this app".
+     */
+    fun isAutoGame(nodes: List<NodeSummary>, screen: Box, isGameApp: Boolean): Boolean {
+        val visible = nodes.filter { it.visible && !it.box.isEmpty }
+        val engine = visible.firstOrNull { covers(it.box, screen, MIN_COVER) && (isEngine(it.className) || isPlaceholderLabel(it.label)) }
+        if (engine != null) {
+            val readable = visible.filter { (it.hasText || it.actionable) && !isPlaceholderLabel(it.label) && it !== engine }
+            return readable.size <= MAX_OTHER_READABLE
+        }
+        return isGameApp && isGameScreen(nodes, screen)
     }
 }
 
@@ -207,11 +233,6 @@ object RegionPlanner {
     }
 
     fun key(pkg: String, r: RegionLabel) = "region|$pkg|${r.id}"
-
-    /** The descriptor an overlay of a region carries (no real control behind it). */
-    fun descriptor(pkg: String, r: RegionLabel) = NodeDescriptor(packageName = pkg, className = REGION_CLASS, resourceId = "region:" + r.id)
-
-    const val REGION_CLASS = "org.hamdel.labels.Region"
 }
 
 /**

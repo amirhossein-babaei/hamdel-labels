@@ -24,8 +24,10 @@ import java.util.concurrent.Executors
 /**
  * Game mode (حالت بازی) inside the accessibility service.
  *
- *  - Notices when the app in front shows a screen with nothing for the screen reader (one big SurfaceView,
- *    GLSurfaceView, TextureView or UnityPlayer, or no nodes at all), or an app the user marked as a game.
+ *  - Switches on for an app the user marked as a game ("Game mode for this app"), or by itself only on sure signs of
+ *    a game (GameDetector.isAutoGame: a game engine's surface such as Unity's "Game view", or an app whose system
+ *    category is "game" showing nothing to read). Video, camera, maps, loading screens and apps without accessibility
+ *    never switch it on by themselves.
  *  - Recognises the game screen with a dHash of a tiny screenshot (Android 11+, at most one every [SCREENSHOT_MIN_MS],
  *    only while game mode is on and the game is in front; the screenshot is reduced to 64 bits in memory and dropped).
  *  - Shows everything on the game screen as ONE layer (GameSurface.kt): one accessibility overlay window whose virtual
@@ -36,8 +38,9 @@ import java.util.concurrent.Executors
  *    "Read the screen again" and "Screen grid" at the end. The user's own labels win where they overlap.
  *  - A double tap sends a tap gesture to the game at the item (the layer lets touches through while it runs), double
  *    tap and hold a long press, and the actions menu has swipes, hold, build a word, read again and the grid.
- *  - "Read the screen": the same reading on request, also spoken aloud.
- * Nothing is sent anywhere.
+ *  - "Read the screen": the same reading on request, also spoken aloud (also from the Quick Settings tile, with game
+ *    mode off: then it reads the app in front once and says it).
+ *  - Screenshots and text are read on the phone, kept in memory only, and dropped. Nothing is sent anywhere.
  */
 class GameController(
     private val service: LabelService,
@@ -66,12 +69,18 @@ class GameController(
         override fun onItemAction(item: GameItem, actionId: Int) = customAction(item, actionId)
         override fun onItemFocused(item: GameItem) = itemFocused(item)
     })
+    /** The Android version the touch rules follow (tests set an older one). */
+    internal var apiLevel: Int = Build.VERSION.SDK_INT
     /** Tests: receives the gestures instead of the system (done(true) = completed; return false = could not be sent). */
     var dispatchOverride: ((Any, (Boolean) -> Unit) -> Boolean)? = null
     /** The items last given to the layer (to skip identical updates, which would make the screen reader re-read). */
     private var shownItems: List<GameItem> = emptyList()
     /** The next update of the layer comes from a reading that found a new screen (focus may go to the first item). */
     private var nextIsNewScreen = false
+    /** The touch exploration passthrough region in effect is the one we set (and only then do we clear it). */
+    private var ownPassthrough = false
+    /** "Is this app a game?" by its system category, per package (asked once). */
+    private val gameApps = HashMap<String, Boolean>()
     private val passThrough = PassThroughGesture(object : PassThroughGesture.Port {
         override fun setTouchable(touchable: Boolean, applied: () -> Unit) {
             surface.setTouchable(touchable)
@@ -86,7 +95,13 @@ class GameController(
         }
         override fun passthrough(box: Box?) {
             if (Build.VERSION.SDK_INT < 30) return
-            try { Api30.passthrough(service, box) } catch (e: Throwable) { GameDiag.log("gesture", "passthrough failed: ${e.javaClass.simpleName}") }
+            // Android keeps one passthrough region per display, shared by every accessibility service, and cannot
+            // tell us what is in it. So: set it only while touch exploration is on (otherwise our touch reaches the
+            // game anyway), and clear it only if we set it ourselves, right after our own gesture.
+            if (box != null && !service.screenReaderOn()) return
+            if (box == null && !ownPassthrough) return
+            try { Api30.passthrough(service, box); ownPassthrough = box != null }
+            catch (e: Throwable) { GameDiag.log("gesture", "passthrough failed: ${e.javaClass.simpleName}") }
         }
         override fun dispatch(gesture: Any, done: (Boolean) -> Unit): Boolean {
             dispatchOverride?.let { return it(gesture, done) }
@@ -139,6 +154,7 @@ class GameController(
     val currentScreenId: String? get() = tracker.current
 
     private fun str(id: Int, vararg args: Any): String = service.localized().getString(id, *args)
+    private fun plural(id: Int, n: Int): String = service.localized().resources.getQuantityString(id, n, n)
 
     private fun game(pkg: String): GameSection? = store.pack.target("android", pkg)?.game
 
@@ -162,11 +178,21 @@ class GameController(
             change(state.update(null, false, false)); hideSurface(); return
         }
         val forced = pkg in prefs.gameApps
-        val detected = !forced && prefs.gameAutoDetect && GameDetector.isGameScreen(summaries(root!!), screenBox)
+        val detected = !forced && prefs.gameAutoDetect && GameDetector.isAutoGame(summaries(root!!), screenBox, isGameApp(pkg))
         change(state.update(pkg, forced, detected))
         handler.removeCallbacks(recheck)
         state.pendingMs.takeIf { it > 0 }?.let { handler.postDelayed(recheck, it + 50) }
         if (activePkg == pkg) render(pkg, windows, w, screenReaderOn) else hideSurface()
+    }
+
+    /** The app says it is a game: its category in the system (set by the developer, Android 8+) is "game". */
+    private fun isGameApp(pkg: String): Boolean = gameApps.getOrPut(pkg) {
+        try {
+            @Suppress("DEPRECATION")
+            val ai = service.packageManager.getApplicationInfo(pkg, 0)
+            (Build.VERSION.SDK_INT >= 26 && ai.category == android.content.pm.ApplicationInfo.CATEGORY_GAME) ||
+                @Suppress("DEPRECATION") (ai.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME != 0)
+        } catch (_: Exception) { false }
     }
 
     private fun change(c: GameModeState.Change) {
@@ -303,7 +329,6 @@ class GameController(
     private fun autoItemsFor(pkg: String, userBoxes: List<Box>, blocked: List<Box>, minSide: Int): List<GameItem> {
         if (autoPkg != pkg || autoItems.isEmpty()) return emptyList()
         val out = ArrayList<GameItem>()
-        val hint = str(R.string.auto_item_hint)
         autoItems.forEachIndexed { i, a ->
             if (userBoxes.any { AutoPlanner.overlapsUser(a.box, it) }) return@forEachIndexed
             val place = OverlayGeometry.place(a.box, screen, screen, blocked, minSide, RegionPlanner.MAX_SCREEN_FRACTION) ?: return@forEachIndexed
@@ -316,8 +341,9 @@ class GameController(
             actions += CustomAction(R.id.game_action_read_screen, str(R.string.auto_read_again))
             actions += CustomAction(R.id.game_action_open_grid, str(R.string.auto_grid_item))
             val kind = when (a.kind) { AutoItem.Kind.LETTER -> GameItem.Kind.LETTER; AutoItem.Kind.WORD -> GameItem.Kind.WORD; AutoItem.Kind.LINE -> GameItem.Kind.LINE }
+            // No hint on each item: on a screen with 60 of them, "read automatically" after every word is just noise.
             out += GameItem(key, if (picked) str(R.string.word_picked_label, a.text) else a.text, place, kind,
-                hint = if (prefs.speakHint) hint else null, longClickable = true, actions = actions, region = r)
+                hint = null, longClickable = true, actions = actions, region = r)
         }
         return out
     }
@@ -457,7 +483,14 @@ class GameController(
      * Send a gesture to the game. The game layer (and the grid) sit on top of it, so they let touches through while
      * it runs ([PassThroughGesture]); the screen reader stays on the same item. Afterwards the screen is read again.
      */
-    private fun gesture(path: Path, durationMs: Long, start: Pair<Int, Int>): Boolean {
+    private fun gesture(path: Path, durationMs: Long, start: Pair<Int, Int>, after: (Boolean) -> Unit = {}): Boolean {
+        if (apiLevel < 30 && service.screenReaderOn()) {
+            // Android 7-10 cannot let an injected touch skip the screen reader's touch exploration: say so plainly
+            // instead of sending a touch that would silently do nothing.
+            GameDiag.log("gesture", "not sent: API $apiLevel has no passthrough region")
+            service.say(str(R.string.touch_needs_android11))
+            return false
+        }
         val ms = durationMs.coerceIn(1, GestureDescription.getMaxGestureDuration())
         val g = try {
             GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, ms)).build()
@@ -465,7 +498,8 @@ class GameController(
         val half = (PassThroughGesture.PASSTHROUGH_HALF_DP * service.resources.displayMetrics.density).toInt()
         val startBox = Box(start.first - half, start.second - half, start.first + half, start.second + half)
         GameDiag.log("gesture", "queued ${ms} ms at ${start.first},${start.second} (${passThrough.inFlight} before it)")
-        passThrough.run(g, startBox) {
+        passThrough.run(g, startBox) { ok ->
+            after(ok)
             onContentChanged()
             // The game probably answered the touch: read the screen again once it settled.
             if (grid == null) { handler.removeCallbacks(readAfterAction); handler.postDelayed(readAfterAction, READ_AFTER_ACTION_MS) }
@@ -515,7 +549,7 @@ class GameController(
         grid = g
         hideSurface() // the grid is the only layer while it is up
         service.scanNow()
-        g.show(placed)
+        if (!g.show(placed)) { gridFailed(); return }
         service.say(str(R.string.grid_shown))
     }
 
@@ -529,8 +563,16 @@ class GameController(
         grid = g
         hideSurface()
         service.scanNow()
-        g.show(placed)
+        if (!g.show(placed)) { gridFailed(); return }
         service.say(str(R.string.grid_tap_shown))
+    }
+
+    /** The grid window could not be shown: say so, and bring the game layer back. */
+    private fun gridFailed() {
+        grid = null
+        GameDiag.log("layer", "grid could not be shown")
+        service.say(str(R.string.grid_failed))
+        service.scheduleScan(0)
     }
 
     override fun onCellTap(box: Box) {
@@ -567,22 +609,31 @@ class GameController(
         if (Build.VERSION.SDK_INT >= 31) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
         } else {
-            try {
-                @Suppress("DEPRECATION") val close = Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
-                service.sendBroadcast(close)
-            } catch (_: Exception) { }
+            closeShadeOld()
         }
         handler.postDelayed({ readScreen() }, SHADE_CLOSE_MS)
     }
 
-    /** "Read the screen" / "Read again": read now, show the items, and say what was found. */
+    /**
+     * Android 7-11 (before GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE): the old broadcast that closes the panel. It is
+     * allowed for an accessibility service up to Android 11 and never sent on 12+, where the system refuses it.
+     */
+    @android.annotation.SuppressLint("MissingPermission", "WrongConstant")
+    @Suppress("DEPRECATION")
+    private fun closeShadeOld() {
+        try { service.sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) } catch (_: Exception) { }
+    }
+
+    /** "Read the screen" / "Read again": read now, show the items, and say what was found. Never silent. */
     fun readScreen() {
         if (Build.VERSION.SDK_INT < 30) { service.say(str(R.string.ocr_needs_android11)); return }
         if (!recognizerOrNull().available) { service.say(str(R.string.ocr_not_in_build)); return }
-        val pkg = frontPkg
-        if (pkg == null || pkg != activePkg) {
-            // Not in a game: read and speak only (no items to place).
-            requestRead(Reason.MANUAL, speakOnly = true); return
+        // With game mode off nothing follows the app in front (frontPkg stays empty): ask the window instead.
+        val pkg = frontPkg ?: try { service.rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
+        if (pkg == null) { service.say(str(R.string.ocr_failed)); return }
+        if (pkg != activePkg) {
+            // Not in a game (or game mode is off): read and speak only (no items to place).
+            requestRead(Reason.MANUAL, speakOnly = true, pkgOverride = pkg); return
         }
         requestRead(Reason.MANUAL)
     }
@@ -590,13 +641,15 @@ class GameController(
     private fun recognizerOrNull(): TextRecognizer = recognizer ?: TextRecognizers.create(service).also { recognizer = it }
 
     /** Read with a fresh screenshot (for a request, or after the user's action). */
-    private fun requestRead(reason: Reason, speakOnly: Boolean = false) {
+    private fun requestRead(reason: Reason, speakOnly: Boolean = false, pkgOverride: String? = null) {
         if (Build.VERSION.SDK_INT < 30) return
-        val pkg = frontPkg ?: return
+        val pkg = pkgOverride ?: frontPkg ?: run { if (reason == Reason.MANUAL) service.say(str(R.string.ocr_failed)); return }
         if (!speakOnly && (pkg != activePkg || grid != null)) return
         if (readQueue.running) {
             if (queuedReason != Reason.MANUAL) queuedReason = reason
-            readQueue.request(); return
+            readQueue.request()
+            if (reason == Reason.MANUAL && speakOnly) service.say(str(R.string.ocr_reading))
+            return
         }
         shoot { bmp ->
             handler.post {
@@ -620,20 +673,33 @@ class GameController(
         if (reason == Reason.FIRST || reason == Reason.MANUAL) service.say(str(R.string.ocr_reading))
         val shot = screen
         val t0 = now()
+        // The automatic re-reads (after a tap, after a screen change) are one light pass, so weak phones keep up.
+        val quick = reason == Reason.AFTER_ACTION || reason == Reason.CHANGE
         ocrWorker.execute {
             // Recognizers may answer later on another thread (ML Kit): wait here, on the OCR thread, for the answer.
+            // The screenshot is recycled by whoever comes last: here when the answer came in time, otherwise in the
+            // recognizer's late answer (never while the recognizer may still read it).
             val latch = java.util.concurrent.CountDownLatch(1)
             val result = java.util.concurrent.atomic.AtomicReference<List<TextBlock>?>(null)
+            val state = java.util.concurrent.atomic.AtomicInteger(OCR_WAITING)
             try {
-                rec.recognize(bmp) { result.set(it); latch.countDown() }
+                rec.recognize(bmp, quick) {
+                    result.set(it)
+                    if (!state.compareAndSet(OCR_WAITING, OCR_ANSWERED)) safeRecycle(bmp) // we stopped waiting: ours to free
+                    latch.countDown()
+                }
                 latch.await(OCR_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
-            } catch (_: Throwable) { } finally { bmp.recycle() }
+            } catch (_: Throwable) { }
+            // Still waiting = gave up: the late answer frees it. Answered (or failed to start) = free it now.
+            if (!state.compareAndSet(OCR_WAITING, OCR_GAVE_UP)) safeRecycle(bmp)
             val blocks = result.get()
             GameDiag.log("ocr", "${reason.name.lowercase()}: ${now() - t0} ms, ${blocks?.size ?: "failed/timeout"} blocks")
             handler.post { onRead(pkg, reason, gen, blocks, shot, speakOnly) }
         }
         return true
     }
+
+    private fun safeRecycle(b: Bitmap) { try { if (!b.isRecycled) b.recycle() } catch (_: Throwable) { } }
 
     private fun onRead(pkg: String, reason: Reason, gen: Int, blocks: List<TextBlock>?, shot: Box, speakOnly: Boolean) {
         val current = readQueue.finished(gen)
@@ -650,10 +716,10 @@ class GameController(
             when {
                 blocks == null -> if (reason == Reason.MANUAL || reason == Reason.FIRST) service.say(str(R.string.ocr_failed))
                 reason == Reason.MANUAL -> service.say(if (items.isEmpty()) str(R.string.ocr_none) else
-                    str(R.string.auto_found, items.size) + "\n" + items.joinToString("\n") { it.text })
-                reason == Reason.FIRST -> service.say(if (items.isEmpty()) str(R.string.auto_none_first) else str(R.string.auto_found, items.size))
+                    plural(R.plurals.auto_found, items.size) + "\n" + items.joinToString("\n") { it.text })
+                reason == Reason.FIRST -> service.say(if (items.isEmpty()) str(R.string.auto_none_first) else plural(R.plurals.auto_found, items.size))
                 prefs.announceGameScreens && ControlPlacement.changedMuch(before, after) && items.isNotEmpty() ->
-                    service.say(str(R.string.auto_new_screen, items.size))
+                    service.say(plural(R.plurals.auto_new_screen, items.size))
             }
         } else if (current && speakOnly) {
             when {
@@ -693,11 +759,18 @@ class GameController(
             for (p in pts.drop(1)) lineTo(p.first.toFloat(), p.second.toFloat())
         }
         val text = word.word
-        val ok = gesture(path, PassThroughGesture.swipeMs(WordPath.durationMs(pts, GestureDescription.getMaxGestureDuration())), pts[0])
-        service.say(str(if (ok) R.string.word_sent else R.string.word_not_sent, text))
+        // Said when the swipe really ended (not when it was queued), so the user never hears "done" then "failed".
+        val queued = gesture(path, PassThroughGesture.swipeMs(WordPath.durationMs(pts, GestureDescription.getMaxGestureDuration())), pts[0]) { ok ->
+            service.say(str(if (ok) R.string.word_sent else R.string.word_not_sent, text))
+        }
+        if (!queued) {
+            // Android 10 and older already said why; otherwise the swipe could not even be built.
+            if (apiLevel >= 30) service.say(str(R.string.word_not_sent, text))
+            return true
+        }
         word.clear()
         service.scheduleScan(0)
-        return ok
+        return true
     }
 
     fun release() {
@@ -741,8 +814,6 @@ class GameController(
         const val POLL_MS = 1500L
         const val THUMB_W = 72
         const val THUMB_H = 64
-        /** Default tap length (the user can set 60-300 ms in Settings). */
-        const val TAP_MS = PassThroughGesture.TAP_DEFAULT_MS
         const val LONG_PRESS_MS = PassThroughGesture.LONG_PRESS_MS
         const val SHADE_CLOSE_MS = 900L
         const val FOCUS_MEMORY_MS = 60_000L
@@ -751,6 +822,9 @@ class GameController(
         const val CONTROL_DP = 48
         const val READ_AFTER_ACTION_MS = 1500L
         const val OCR_TIMEOUT_MS = 20_000L
+        private const val OCR_WAITING = 0
+        private const val OCR_ANSWERED = 1
+        private const val OCR_GAVE_UP = 2
         const val FOCUS_DELAY_MS = 500L
         const val KEY_GRID = "ctl|grid"
         const val KEY_WORD = "ctl|word"

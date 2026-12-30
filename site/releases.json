@@ -2,6 +2,52 @@
   "project": "Hamdel Labels",
   "releases": [
     {
+      "version": "0.1.3",
+      "date": "2026-12-30",
+      "notes": {
+        "fa": [
+          "حالت بازی برای اندروید (به‌طور پیش‌فرض خاموش): برای بازی‌هایی که TalkBack توشون چیزی نمی‌خونه، مثل بازی‌های Unity. صفحه همین‌جا روی گوشی و بدون اینترنت خونده می‌شه و هر کلمه، خط یا حرف سر جای خودش لمس‌کردنی می‌شه. «شبکه‌ی صفحه»، برچسب روی یه جای صفحه، و «ساختن کلمه» برای بازی‌های چرخه‌ی حروف هم هست. زدن دکمه‌های بازی با TalkBack اندروید ۱۱ یا بالاتر می‌خواد.",
+          "حالت بازی فقط با نشونه‌های مطمئن بازی خودش روشن می‌شه؛ ویدیو، دوربین و نقشه دیگه بازی حساب نمی‌شن. کاشی «خواندن صفحه» توی تنظیمات سریع، حتی با حالت بازی خاموش کار می‌کنه.",
+          "متن حریم خصوصی درست شد، مجوز کتابخونه‌ها توی «درباره ← مجوزها» اومد، و قبل از کپی گزارش عیب‌یابی گفته می‌شه توش چی هست.",
+          "فایل‌های ‎.hlabels‎ یه بخش اختیاری برای برچسب‌های بازی گرفتن. افزونه‌ی NVDA، افزونه‌ی مرورگر و ویرایشگر سایت این فایل‌ها رو قبول می‌کنن و برچسب‌های بازی رو دست‌نخورده نگه می‌دارن.",
+          "افزونه‌ی NVDA: مشکل NVDA+Shift+L که توی خیلی از برنامه‌ها هیچ کاری نمی‌کرد درست شد؛ آماده برای NVDA 2026.3.3؛ «تنظیمات…» توی NVDAهای تازه هم باز می‌شه."
+        ],
+        "en": [
+          "Game mode for Android (off by default): for games where TalkBack reads nothing, such as Unity games. The screen is read right on the phone, offline, and every word, line or letter becomes touchable at its own place. There is also a screen grid, labels on places of the screen, and \"build a word\" for letter-wheel games. Tapping game buttons with TalkBack needs Android 11 or later.",
+          "Game mode switches itself on only on sure signs of a game; video, camera and maps are no longer taken for games. The \"Read the screen\" Quick Settings tile works even with game mode off.",
+          "The privacy text was corrected, library licences are under About → Licences, and the diagnostic log says what is in it before it is copied.",
+          ".hlabels files gained an optional section for game labels. The NVDA add-on, the browser extension and the website editor accept these files and keep the game labels as they are.",
+          "NVDA add-on: fixed NVDA+Shift+L doing nothing in many programs; ready for NVDA 2026.3.3; \"Settings…\" opens on recent NVDA versions too."
+        ]
+      },
+      "files": [
+        {
+          "platform": "android",
+          "name": "HamdelLabels-0.1.3.apk",
+          "size": 13858099,
+          "sha256": "08c59d4190f3454cefb98adffa16996b437905aaabf60e8bd17abd1598a8a5c6"
+        },
+        {
+          "platform": "windows",
+          "name": "hamdelLabels-0.1.3.nvda-addon",
+          "size": 23821,
+          "sha256": "ffac14ca78c496b40fbb6d0d75c83f3e941c3a2d0f049c2f10f94502efb8f525"
+        },
+        {
+          "platform": "chrome",
+          "name": "hamdel-labels-web-chrome-0.1.3.zip",
+          "size": 33966,
+          "sha256": "5b0df1b98101abb5d92144b2df739f361b6e2d4343653a82a57e8a180b92c3bc"
+        },
+        {
+          "platform": "firefox",
+          "name": "hamdel-labels-web-firefox-0.1.3.zip",
+          "size": 34004,
+          "sha256": "1a430f20fa3c8f74e83d7bfe7f3f662dd6ec53d59531cf4f7a4a0d8f4f558ee9"
+        }
+      ]
+    },
+    {
       "version": "0.1.2",
       "date": "2026-12-19",
       "notes": {

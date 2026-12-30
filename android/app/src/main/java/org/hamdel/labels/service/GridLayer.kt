@@ -50,15 +50,18 @@ class GridLayer(
     private var placed: List<Pair<RegionLabel, Box>> = emptyList()
     private val timeout = Runnable { listener.onGridClosed() }
 
-    fun show(placed: List<Pair<RegionLabel, Box>>) {
+    /** Put the grid up. False when its window could not be added (then nothing is shown). */
+    fun show(placed: List<Pair<RegionLabel, Box>>): Boolean {
         this.placed = placed
         val r = FrameLayout(context)
         r.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        try { wm.addView(r, params()) } catch (_: Exception) { return }
+        try { wm.addView(r, params()) } catch (_: Exception) { return false }
         root = r
+        // Numbers as Int: the app's language formats them (Persian digits in Persian).
         fill(PlacementGrid.cells(screen).map { c ->
-            Triple(c.box, listener.gridString(R.string.grid_cell, (c.row + 1).toString(), (c.col + 1).toString()), true)
+            Triple(c.box, listener.gridString(R.string.grid_cell, c.row + 1, c.col + 1), true)
         })
+        return true
     }
 
     /** Split one cell into 3 x 3 smaller parts named "top left" ... "bottom right". */
@@ -68,6 +71,8 @@ class GridLayer(
         fill(parts.mapIndexed { i, c -> Triple(c.box, listener.gridString(R.string.grid_part, names.getOrElse(i) { (i + 1).toString() }), false) })
     }
 
+    // Gravity.LEFT on purpose: cells sit at absolute screen positions, which must not mirror in right-to-left layouts.
+    @android.annotation.SuppressLint("RtlHardcoded")
     private fun fill(cells: List<Triple<Box, String, Boolean>>) {
         val r = root ?: return
         r.removeAllViews()
@@ -133,6 +138,7 @@ class GridLayer(
         root = null
     }
 
+    @android.annotation.SuppressLint("RtlHardcoded") // absolute screen position, never mirrored
     private fun params(): WindowManager.LayoutParams {
         val lp = WindowManager.LayoutParams(
             screen.width, screen.height, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,

@@ -129,3 +129,14 @@ test("download buttons use the permanent latest links and install help is there"
   await expect(page.locator("#help-restricted + ol")).toContainText("مجاز کردن تنظیمات محدودشده");
   await expect(page.locator("#help-restricted + ol")).toContainText("گزینه‌های بیشتر");
 });
+
+test("editor: a file with game labels opens, says so, and keeps them on export", async ({ page }) => {
+  await page.goto("/editor.html");
+  await page.setInputFiles("#file-in", path.join(__dirname, "fixtures", "game-sample.hlabels"));
+  await expect(page.locator("#messages")).toContainText("فایل باز شد");
+  await expect(page.locator("#targets")).toContainText("برچسب بازی");
+  expect(await axe(page)).toEqual([]);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#btn-export")]);
+  const saved = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));
+  expect(saved.targets[1].game.regions[0].label).toBe("شروع");
+});

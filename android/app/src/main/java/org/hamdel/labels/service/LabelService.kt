@@ -85,7 +85,7 @@ class LabelService : AccessibilityService(), LabelOverlayView.Callbacks {
         // The app's own voice is created only when the user turned it on.
         speaker = withSpeaker ?: speaker
         overlayHost = withHost ?: overlayHost ?: WindowOverlayHost(this, this)
-        overlays = OverlayManager(overlayHost!!, maxOverlays = 64)
+        overlays = OverlayManager(overlayHost!!)
         announcer = Announcer(this)
         if (this::game.isInitialized) game.release()
         game = GameController(this, prefs, store, handler)

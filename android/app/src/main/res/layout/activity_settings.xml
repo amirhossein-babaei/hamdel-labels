@@ -47,8 +47,20 @@
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
             android:minHeight="64dp" android:text="@string/copy_diag" />
-        <TextView android:id="@+id/game_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="4dp"
-            android:text="@string/game_help" android:textAppearance="?attr/textAppearanceBodyMedium" />
+        <TextView android:id="@+id/game_help_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="6dp"
+            android:text="@string/game_help_1" android:textAppearance="?attr/textAppearanceBodyMedium" />
+        <TextView android:id="@+id/game_help_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="6dp"
+            android:text="@string/game_help_2" android:textAppearance="?attr/textAppearanceBodyMedium" />
+        <TextView android:id="@+id/game_help_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="6dp"
+            android:text="@string/game_help_3" android:textAppearance="?attr/textAppearanceBodyMedium" />
+        <TextView android:id="@+id/game_help_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="6dp"
+            android:text="@string/game_help_4" android:textAppearance="?attr/textAppearanceBodyMedium" />
+        <TextView android:id="@+id/game_help_5" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="6dp"
+            android:text="@string/game_help_5" android:textAppearance="?attr/textAppearanceBodyMedium" />
+        <TextView android:id="@+id/game_help_6" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="6dp"
+            android:text="@string/game_help_6" android:textAppearance="?attr/textAppearanceBodyMedium" />
+        <TextView android:id="@+id/game_help_7" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="6dp"
+            android:text="@string/game_help_7" android:textAppearance="?attr/textAppearanceBodyMedium" />
 
         <TextView android:id="@+id/h_look" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="20dp"
             android:text="@string/h_look" android:textAppearance="?attr/textAppearanceTitleLarge" />

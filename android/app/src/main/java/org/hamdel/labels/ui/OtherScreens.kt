@@ -81,6 +81,19 @@ class ExportActivity : BaseActivity() {
 }
 
 class SettingsActivity : BaseActivity() {
+
+    /** Copy the game mode diagnostic log (after the user saw what is in it). */
+    private fun copyDiag(v: android.view.View) {
+        val am = getSystemService(ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+        val header = listOf(
+            "Hamdel Labels ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}",
+            "service running: ${org.hamdel.labels.service.LabelService.instance != null}, screen reader (touch exploration): ${am.isTouchExplorationEnabled}",
+            "game mode: ${prefs.gameMode}, auto detect: ${prefs.gameAutoDetect}, game apps: ${prefs.gameApps.joinToString()}, tap: ${prefs.gameTapMs} ms, announce touch: ${prefs.announceTouchResult}",
+        )
+        val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("Hamdel Labels game mode log", org.hamdel.labels.service.GameDiag.dump(header)))
+        Ui.notify(v, getString(R.string.diag_copied))
+    }
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (!ok) { findViewById<MaterialSwitch>(R.id.sw_notification).isChecked = false; prefs.notificationAction = false }
         LabelService.instance?.refreshNotification()
@@ -120,16 +133,14 @@ class SettingsActivity : BaseActivity() {
         tap.check(tapIds.minByOrNull { kotlin.math.abs(it.first - prefs.gameTapMs) }!!.second)
         tap.setOnCheckedChangeListener { _, id -> tapIds.firstOrNull { it.second == id }?.let { prefs.gameTapMs = it.first } }
         bindSwitch(R.id.sw_touch_result, prefs.announceTouchResult) { prefs.announceTouchResult = it }
+        // The log has bits of game text and the list of game apps: say so, and where to send it, before copying.
         findViewById<MaterialButton>(R.id.btn_copy_diag).setOnClickListener { v ->
-            val am = getSystemService(ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
-            val header = listOf(
-                "Hamdel Labels ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}",
-                "service running: ${org.hamdel.labels.service.LabelService.instance != null}, screen reader (touch exploration): ${am.isTouchExplorationEnabled}",
-                "game mode: ${prefs.gameMode}, auto detect: ${prefs.gameAutoDetect}, game apps: ${prefs.gameApps.joinToString()}, tap: ${prefs.gameTapMs} ms, announce touch: ${prefs.announceTouchResult}",
-            )
-            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("Hamdel Labels game mode log", org.hamdel.labels.service.GameDiag.dump(header)))
-            Ui.notify(v, getString(R.string.diag_copied))
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.diag_confirm_title)
+                .setMessage(R.string.diag_confirm)
+                .setPositiveButton(R.string.diag_copy) { _, _ -> copyDiag(v) }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
         }
 
         bindSwitch(R.id.sw_notification, prefs.notificationAction) {
@@ -178,6 +189,45 @@ class AboutActivity : BaseActivity() {
         findViewById<TextView>(R.id.project_url).text = Ui.PROJECT_URL
         findViewById<MaterialButton>(R.id.btn_open_project).setOnClickListener { Ui.openProject(this) }
         findViewById<MaterialButton>(R.id.btn_copy_project).setOnClickListener { Ui.copyProjectLink(it) }
+        findViewById<MaterialButton>(R.id.btn_licenses).setOnClickListener { startActivity(Intent(this, LicensesActivity::class.java)) }
         Ui.animateIn(listOf(findViewById(R.id.about_card)))
+    }
+}
+
+/**
+ * Licences of the libraries bundled in the app (THIRD_PARTY_NOTICES.md, copied into the APK at build time).
+ * One text view per paragraph and the titles as headings, so a screen reader can move through it piece by piece.
+ */
+class LicensesActivity : BaseActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableUp()
+        setTitle(R.string.licenses_title)
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val list = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
+        val text = try { assets.open(NOTICES).bufferedReader().use { it.readText() } } catch (_: Exception) { "" }
+        for (block in paragraphs(text)) {
+            val tv = TextView(this)
+            tv.setPadding(0, pad / 2, 0, pad / 2)
+            if (block.startsWith("#")) {
+                tv.text = block.trimStart('#', ' ')
+                tv.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium)
+                Ui.heading(tv)
+            } else {
+                tv.text = block
+                tv.textDirection = android.view.View.TEXT_DIRECTION_LOCALE
+            }
+            list.addView(tv)
+        }
+        setContentView(android.widget.ScrollView(this).apply { addView(list) })
+    }
+
+    companion object {
+        const val NOTICES = "THIRD_PARTY_NOTICES.md"
+
+        /** Blank-line separated blocks; a fenced licence text is split at its own blank lines too. Markers dropped. */
+        fun paragraphs(md: String): List<String> = md.replace("\r", "").split(Regex("\n\\s*\n"))
+            .map { b -> b.lines().filterNot { it.trim() == "```" || it.trim().startsWith("<!--") }.joinToString("\n").trim() }
+            .filter { it.isNotEmpty() }
     }
 }

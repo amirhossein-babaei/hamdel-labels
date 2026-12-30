@@ -128,7 +128,8 @@ class WhatsNewTest {
         ActivityScenario.launch<WhatsNewActivity>(WhatsNewActivity.intent(ctx, false)).onActivity { a ->
             assertEquals(a.getString(R.string.whats_new_title), a.title.toString())
             val title = a.findViewById<TextView>(R.id.wn_title)
-            assertTrue(title.text.contains("۰٫۱٫۲") || title.text.contains(BuildConfig.VERSION_NAME))
+            val faVersion = BuildConfig.VERSION_NAME.map { c -> if (c in '0'..'9') "۰۱۲۳۴۵۶۷۸۹"[c - '0'] else if (c == '.') '٫' else c }.joinToString("")
+            assertTrue(title.text.toString(), title.text.contains(faVersion) || title.text.contains(BuildConfig.VERSION_NAME))
             assertTrue(info(title).isHeading)
             assertEquals(a.getString(R.string.whats_new_from_github), a.findViewById<TextView>(R.id.wn_status).text.toString())
             val body = a.findViewById<LinearLayout>(R.id.wn_body)

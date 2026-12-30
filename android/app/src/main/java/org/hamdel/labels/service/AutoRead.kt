@@ -6,7 +6,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /*
- * Game mode, automatic layer (0.1.3): when a game screen is in front, the screen is read with on-device text
+ * Game mode, automatic layer: when a game screen is in front, the screen is read with on-device text
  * recognition and every word, line or single letter found becomes a transparent item the screen reader can land on
  * (double tap = tap the game there). Letter-wheel games (Amirza, Wordscapes ...) get "build a word": pick letters
  * in order, then one continuous swipe goes through them.

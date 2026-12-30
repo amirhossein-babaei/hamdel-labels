@@ -299,7 +299,7 @@ class GameLayerTest {
         ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
         assertEquals(1, sent.size)
         val stroke = sent.single().getStroke(0)
-        assertEquals(org.hamdel.labels.service.GameController.TAP_MS, stroke.duration)
+        assertEquals(PassThroughGesture.TAP_DEFAULT_MS, stroke.duration)
         assertFalse(stroke.willContinue())
         // "Screen grid" and "Read the screen again" are not taps on the game.
         assertTrue(s.game.click(controls[1])); assertTrue(s.game.click(controls[0]))

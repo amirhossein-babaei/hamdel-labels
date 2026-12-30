@@ -175,3 +175,18 @@ test("about: project page link and copy", async () => {
   }
   await page.close();
 });
+
+test("a file with game labels (from Android) imports, and the game part is kept", async () => {
+  // Earlier tests may have switched the extension to English, so accept both languages here.
+  const page = await ctx.newPage();
+  await page.goto(`chrome-extension://${extId}/options.html#import`);
+  await page.setInputFiles("#file", path.join(__dirname, "fixtures", "game-sample.hlabels"));
+  await expect(page.locator("#do-import")).toBeVisible();
+  await page.click("#do-import");
+  await expect(page.locator("#import-result")).toContainText(/وارد شد|Imported/);
+  const pack = await sw.evaluate(async () => (await chrome.storage.local.get(null)));
+  const json = JSON.stringify(pack);
+  expect(json).toContain("com.example.game");
+  expect(json).toContain("\"regions\"");
+  await page.close();
+});

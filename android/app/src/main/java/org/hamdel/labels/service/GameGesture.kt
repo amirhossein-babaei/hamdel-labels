@@ -1,20 +1,22 @@
 package org.hamdel.labels.service
 
 /*
- * Game mode, third fix (test4): how a double tap on a game item reaches the game.
+ * How a double tap on a game item reaches the game.
  *
- * Why taps did not arrive before (test3: items read and swiped fine, "double tap does nothing"):
- *  - While TalkBack runs, Android's touch explorer sits AFTER the gesture injector in the input filter chain
- *    (AccessibilityInputFilter: injector -> magnifier -> TouchExplorer). A gesture sent with dispatchGesture() is
- *    therefore treated like a finger of the user: a one-finger tap becomes touch exploration (hover), never a touch
- *    for the app. So the game got nothing, whatever the layer did.
- *  - Fix (Android 11+): for the time of the gesture, a small "touch exploration passthrough region" around the point
- *    where it starts (AccessibilityService.setTouchExplorationPassthroughRegion). A touch that starts there is handed
- *    to the app as it is. It is cleared right after the gesture.
- *  - Also: the layer stops taking touches first (FLAG_NOT_TOUCHABLE), and the gesture waits two frames + 100 ms so the
- *    window change is in effect; it starts 150 ms after TalkBack's own double tap; taps last 120 ms (settable
+ *  - While a screen reader's touch exploration is on, Android's touch explorer sits AFTER the gesture injector in the
+ *    input filter chain (AccessibilityInputFilter: injector -> magnifier -> TouchExplorer). A gesture sent with
+ *    dispatchGesture() is therefore treated like a finger of the user: a one-finger tap becomes touch exploration,
+ *    never a touch for the app.
+ *  - Android 11+: for the time of the gesture, a small "touch exploration passthrough region" around the point where
+ *    it starts (AccessibilityService.setTouchExplorationPassthroughRegion). A touch that starts there reaches the app
+ *    as it is. Android keeps ONE such region per display for all services and has no way to read it, so it is set
+ *    only while touch exploration is on, only for our gesture, and cleared afterwards only when we were the ones who
+ *    set it (see GameController). If another service uses its own region at the same moment, the two can still meet.
+ *  - Android 7 to 10 have no passthrough region: there the gesture is not sent at all and the user hears why.
+ *  - The layer stops taking touches first (FLAG_NOT_TOUCHABLE), and the gesture waits two frames + 100 ms so the
+ *    window change is in effect; it starts 150 ms after the screen reader's own double tap; taps last 120 ms (settable
  *    60-300 ms; Unity reads input once per frame), long press 800 ms, swipes at least 200 ms.
- *  - A cancelled or refused gesture is sent once more after 300 ms; if that fails too, the user hears "لمس انجام نشد".
+ *  - A cancelled or refused gesture is sent once more after 300 ms; if that fails too, the user hears it.
  *  - Gestures run one after another (a new injected gesture would cancel the one still running).
  *
  * Plain Kotlin (no Android): the ordering is unit-tested with a fake port.

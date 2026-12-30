@@ -5,12 +5,11 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /*
- * Game mode, one layer (0.1.3, second fix): every item of a game screen (the user's own place labels, the words,
+ * Game mode, one layer: every item of a game screen (the user's own place labels, the words,
  * lines and letters read from the screen, and "Submit word", "Read the screen again", "Screen grid") is a virtual
  * child of ONE view in ONE full-screen accessibility overlay window (see GameSurface.kt). TalkBack then moves through
  * them with swipes right and left like through the buttons of a normal app, in reading order, and touch exploration
- * lands on the item under the finger. (Before, each item was its own little window, and TalkBack's swipes do not go
- * from one window to the next, so only touching the right spot worked.)
+ * lands on the item under the finger. (One window on purpose: TalkBack's swipes do not go from one window to the next.)
  *
  * Everything in this file is plain Kotlin (no Android), so order, ids, focus and hit-testing are unit-tested.
  */
@@ -32,8 +31,12 @@ data class GameItem(
 
     /** Something on the game screen (not one of the layer's own controls). */
     val isContent: Boolean get() = kind == Kind.USER || kind == Kind.LETTER || kind == Kind.WORD || kind == Kind.LINE
-    /** What the screen reader calls it: a button, except plain read text that taps nothing special. */
-    val role: String get() = "android.widget.Button"
+    /**
+     * What the screen reader calls it. Words and lines read from the screen are plain text (no "button" after each of
+     * them, which is a lot of talk on a screen with 60 items); a double tap still taps the game there. Letters (a
+     * letter wheel), the user's own labels and the layer's controls are buttons.
+     */
+    val role: String get() = if (kind == Kind.WORD || kind == Kind.LINE) "android.widget.TextView" else "android.widget.Button"
 }
 
 object GameItemOrder {
