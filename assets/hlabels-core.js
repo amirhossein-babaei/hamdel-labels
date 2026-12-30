@@ -1,5 +1,5 @@
 /*
- * Hamdel Labels — shared core for the .hlabels format (version 1).
+ * Hamdel Labels — shared core for the .hlabels format (version 1, with the optional "game" section kept as it is).
  * Used by the browser extension and the website editor.
  * Copyright (c) Team Hamdel. MIT License.
  */
@@ -15,7 +15,12 @@
   var MATCH_FIELDS = ["resourceId", "className", "text", "contentDescription", "indexPath",
     "automationId", "windowClass", "controlType", "selector", "xpath", "nearText"];
   var PACK_FIELDS = ["name", "description", "author", "language", "created", "updated"];
-  var TARGET_FIELDS = ["platform", "app", "appVersion", "labels"];
+  var TARGET_FIELDS = ["platform", "app", "appVersion", "labels", "game"];
+  // Optional "game" section of a target (game mode: labels on screen places, made by the Android app).
+  // The extension and the website do not use it, but keep it exactly as it is.
+  var GAME_VERSION = 1;
+  var ORIENTATIONS = ["portrait", "landscape"];
+  var DIRECTIONS = ["up", "down", "left", "right"];
   var LABEL_FIELDS = ["match", "label", "hint", "role"];
 
   var FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
@@ -84,6 +89,7 @@
         err(e, tp + ".app", "برنامه‌ی شماره‌ی " + tn + " نام برنامه یا دامنه ندارد.", "Target " + (ti + 1) + " has no app name or domain.");
       if (t.appVersion !== undefined && !isStr(t.appVersion))
         err(e, tp + ".appVersion", "نسخه‌ی برنامه‌ی شماره‌ی " + tn + " باید متن باشد.", "Target " + (ti + 1) + " appVersion must be text.");
+      if (t.game !== undefined) validateGame(e, t.game, tp + ".game", " در برنامه‌ی " + (appName || tn), " in " + (appName || "target " + (ti + 1)));
       if (!Array.isArray(t.labels)) { err(e, tp + ".labels", "برنامه‌ی " + (appName || tn) + " فهرست برچسب ندارد.", "Target " + (appName || ti + 1) + " has no labels list."); return; }
       t.labels.forEach(function (l, li) {
         var ln = faNum(li + 1), lp = tp + ".labels[" + li + "]", where = " در برنامه‌ی " + (appName || tn), whereEn = " in " + (appName || "target " + (ti + 1));
@@ -109,6 +115,60 @@
       });
     });
     return e;
+  }
+
+  function isNum(v) { return typeof v === "number" && isFinite(v); }
+
+  /** Check a target's "game" section (same rules as the Android app). A newer version is kept but not checked. */
+  function validateGame(e, g, path, where, whereEn) {
+    if (!isObj(g)) { err(e, path, "بخش بازی (game)" + where + " درست نیست.", "The game section" + whereEn + " is not an object."); return; }
+    if (!isNum(g.version) || g.version < 1 || g.version !== Math.floor(g.version)) {
+      err(e, path + ".version", "نسخه‌ی بخش بازی" + where + " باید عدد صحیح باشد.", "The game section" + whereEn + " needs a whole version number."); return;
+    }
+    if (g.version > GAME_VERSION) return;
+    var ids = {}, rids = {};
+    if (g.screens !== undefined && !Array.isArray(g.screens)) err(e, path + ".screens", "فهرست صفحه‌های بازی" + where + " درست نیست.", "The game screens list" + whereEn + " is not a list.");
+    (Array.isArray(g.screens) ? g.screens : []).forEach(function (s, i) {
+      var n = faNum(i + 1), p = path + ".screens[" + i + "]";
+      if (!isObj(s)) { err(e, p, "صفحه‌ی بازی شماره‌ی " + n + where + " درست نیست.", "Game screen " + (i + 1) + whereEn + " is not an object."); return; }
+      if (!isStr(s.id) || !s.id.trim()) err(e, p + ".id", "صفحه‌ی بازی شماره‌ی " + n + where + " شناسه ندارد.", "Game screen " + (i + 1) + whereEn + " has no id.");
+      else if (ids[s.id]) err(e, p + ".id", "شناسه‌ی صفحه‌ی بازی «" + s.id + "»" + where + " تکراری است.", "Game screen id \"" + s.id + "\"" + whereEn + " is used twice.");
+      else ids[s.id] = true;
+      if (!isStr(s.hash) || !/^[0-9a-f]{16}$/.test(s.hash)) err(e, p + ".hash", "اثر صفحه‌ی بازی شماره‌ی " + n + where + " باید ۱۶ رقم هگز باشد.", "Game screen " + (i + 1) + whereEn + " hash must be 16 hex digits.");
+      if (s.name !== undefined && !isStr(s.name)) err(e, p + ".name", "نام صفحه‌ی بازی شماره‌ی " + n + where + " باید متن باشد.", "Game screen " + (i + 1) + whereEn + " name must be text.");
+      if (s.orientation !== undefined && ORIENTATIONS.indexOf(s.orientation) < 0) err(e, p + ".orientation", "جهت صفحه‌ی بازی شماره‌ی " + n + where + " باید portrait یا landscape باشد.", "Game screen " + (i + 1) + whereEn + " orientation must be portrait or landscape.");
+    });
+    if (g.regions !== undefined && !Array.isArray(g.regions)) err(e, path + ".regions", "فهرست برچسب‌های مکانی" + where + " درست نیست.", "The region labels list" + whereEn + " is not a list.");
+    (Array.isArray(g.regions) ? g.regions : []).forEach(function (r, i) {
+      var n = faNum(i + 1), p = path + ".regions[" + i + "]";
+      if (!isObj(r)) { err(e, p, "برچسب مکانی شماره‌ی " + n + where + " درست نیست.", "Region label " + (i + 1) + whereEn + " is not an object."); return; }
+      if (!isStr(r.id) || !r.id.trim()) err(e, p + ".id", "برچسب مکانی شماره‌ی " + n + where + " شناسه ندارد.", "Region label " + (i + 1) + whereEn + " has no id.");
+      else if (rids[r.id]) err(e, p + ".id", "شناسه‌ی برچسب مکانی «" + r.id + "»" + where + " تکراری است.", "Region label id \"" + r.id + "\"" + whereEn + " is used twice.");
+      else rids[r.id] = true;
+      if (!isStr(r.label) || !r.label.trim()) err(e, p + ".label", "برچسب مکانی شماره‌ی " + n + where + " متن ندارد.", "Region label " + (i + 1) + whereEn + " has no text.");
+      else if (r.label.length > 500) err(e, p + ".label", "متن برچسب مکانی شماره‌ی " + n + where + " بیشتر از ۵۰۰ حرفه.", "Region label " + (i + 1) + whereEn + " is longer than 500 characters.");
+      [["hint", 1000], ["role", 100]].forEach(function (km) {
+        var k = km[0];
+        if (r[k] !== undefined && !isStr(r[k])) err(e, p + "." + k, "فیلد «" + k + "» در برچسب مکانی شماره‌ی " + n + where + " باید متن باشد.", "Field \"" + k + "\" in region label " + (i + 1) + whereEn + " must be text.");
+        else if (isStr(r[k]) && r[k].length > km[1]) err(e, p + "." + k, "فیلد «" + k + "» در برچسب مکانی شماره‌ی " + n + where + " خیلی بلنده.", "Field \"" + k + "\" in region label " + (i + 1) + whereEn + " is too long.");
+      });
+      var okNums = isNum(r.x) && isNum(r.y) && isNum(r.w) && isNum(r.h) && r.x >= 0 && r.y >= 0 && r.w > 0 && r.h > 0 && r.x + r.w <= 1.0001 && r.y + r.h <= 1.0001;
+      if (!okNums) err(e, p + ".x", "جای برچسب مکانی شماره‌ی " + n + where + " باید x، y، w و h بین ۰ و ۱ داشته باشه و از صفحه بیرون نزنه.", "Region label " + (i + 1) + whereEn + " needs x, y, w and h between 0 and 1, inside the screen.");
+      if (r.orientation !== undefined && ORIENTATIONS.indexOf(r.orientation) < 0) err(e, p + ".orientation", "جهت برچسب مکانی شماره‌ی " + n + where + " باید portrait یا landscape باشد.", "Region label " + (i + 1) + whereEn + " orientation must be portrait or landscape.");
+      if (r.screen !== undefined && (!isStr(r.screen) || !ids[r.screen])) err(e, p + ".screen", "برچسب مکانی شماره‌ی " + n + where + " به صفحه‌ای اشاره می‌کنه که توی فایل نیست.", "Region label " + (i + 1) + whereEn + " refers to a screen that is not in the file.");
+      if (r.drag !== undefined) {
+        var d = r.drag;
+        var ok = isObj(d) && Array.isArray(d.directions) && d.directions.length >= 1 && d.directions.length <= 4 &&
+          d.directions.every(function (x) { return DIRECTIONS.indexOf(x) >= 0; }) && isNum(d.durationMs) && d.durationMs >= 50 && d.durationMs <= 10000 &&
+          (d.distance === undefined || (isNum(d.distance) && d.distance > 0 && d.distance <= 1));
+        if (!ok) err(e, p + ".drag", "کشیدنِ برچسب مکانی شماره‌ی " + n + where + " باید جهت (up/down/left/right) و زمان ۵۰ تا ۱۰۰۰۰ میلی‌ثانیه داشته باشه.", "The drag of region label " + (i + 1) + whereEn + " needs directions (up/down/left/right) and 50 to 10000 ms.");
+      }
+    });
+  }
+
+  /** How many game labels (labels on screen places) a pack has. Kept, not used, by the extension and the website. */
+  function countRegions(pack) {
+    return pack.targets.reduce(function (s, t) { return s + (isObj(t.game) && Array.isArray(t.game.regions) ? t.game.regions.length : 0); }, 0);
   }
 
   function nowIso() { return new Date().toISOString().replace(/\.\d{3}Z$/, "Z"); }
@@ -154,6 +214,8 @@
         if (tt.appVersion) t.appVersion = tt.appVersion;
         out.targets.push(t);
       }
+      // Game labels (Android): kept as they are. Yours stay if you already have them for this app.
+      if (tt.game !== undefined && t.game === undefined) t.game = clone(tt.game);
       tt.labels.forEach(function (tl) {
         var key = matchKey(tl.match), existing = null;
         for (var i = 0; i < t.labels.length; i++) if (matchKey(t.labels[i].match) === key) { existing = t.labels[i]; break; }
@@ -216,6 +278,6 @@
     FORMAT: FORMAT, VERSION: VERSION, PLATFORMS: PLATFORMS, MATCH_FIELDS: MATCH_FIELDS,
     parse: parse, validate: validate, emptyPack: emptyPack, merge: merge, exportPack: exportPack,
     findTarget: findTarget, matchKey: matchKey, normApp: normApp, matchesNode: matchesNode,
-    bestLabel: bestLabel, domainApplies: domainApplies, countLabels: countLabels, faNum: faNum, nowIso: nowIso
+    bestLabel: bestLabel, domainApplies: domainApplies, countLabels: countLabels, countRegions: countRegions, faNum: faNum, nowIso: nowIso
   };
 });
