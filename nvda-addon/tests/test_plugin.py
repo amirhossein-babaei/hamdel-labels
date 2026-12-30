@@ -150,4 +150,74 @@ def test_about_version_matches_manifest():
 	manifest = open(os.path.join(here, "..", "addon", "manifest.ini"), encoding="utf-8").read()
 	src = open(os.path.join(here, "..", "addon", "globalPlugins", "hamdelLabels", "__init__.py"), encoding="utf-8").read()
 	assert 'ADDON_VERSION = "' not in src  # never hardcoded again
-	assert re.search(r"^lastTestedNVDAVersion = 2026\.3\.2$", manifest, re.M)
+	assert re.search(r"^lastTestedNVDAVersion = 2026\.3\.3$", manifest, re.M)
+
+
+class _NvdaLikeObj(FakeObj):
+	"""Like most real UIA / MSAA objects: indexInParent is not supported and raises NotImplementedError."""
+	@property
+	def indexInParent(self):
+		raise NotImplementedError
+
+	@property
+	def UIAAutomationId(self):
+		raise NotImplementedError
+
+
+def _fake_dialogs(nvda, calls):
+	mod = types.ModuleType("hamdelLabels.dialogs")
+	mod.ask_label = lambda plugin, obj, app, desc, existing: calls.append((app, desc, existing))
+	sys.modules["hamdelLabels.dialogs"] = mod
+	nvda.mod.dialogs = mod
+
+
+def test_label_this_works_when_index_in_parent_is_not_supported(nvda):
+	# Root cause of "NVDA+Shift+L does nothing": getattr(obj, "indexInParent", None) let NotImplementedError out of
+	# the script, so NVDA logged an error and said nothing. The script must open the dialog anyway.
+	p = make_plugin(nvda)
+	root = _NvdaLikeObj(windowClass="#32769")
+	win = _NvdaLikeObj(windowClass="Window", parent=root)
+	_NvdaLikeObj(parent=win)
+	target = _NvdaLikeObj(parent=win)
+	calls = []
+	_fake_dialogs(nvda, calls)
+	sys.modules["api"].getFocusObject = lambda: target
+	sys.modules["api"].getNavigatorObject = lambda: target
+	p.script_labelThis(None)
+	assert calls, nvda.messages
+	app, desc, existing = calls[0]
+	assert app == "notepad.exe" and desc["indexPath"] == "1" and "automationId" not in desc
+
+
+def test_label_this_never_silent_on_error(nvda):
+	p = make_plugin(nvda)
+	obj = FakeObj(automationId="x")
+	sys.modules["api"].getFocusObject = lambda: obj
+	sys.modules["api"].getNavigatorObject = lambda: obj
+	mod = types.ModuleType("hamdelLabels.dialogs")
+	def boom(*a):
+		raise RuntimeError("x")
+	mod.ask_label = boom
+	sys.modules["hamdelLabels.dialogs"] = mod
+	nvda.mod.dialogs = mod
+	p.script_labelThis(None)
+	assert nvda.messages and "NVDA" in nvda.messages[-1]
+
+
+def test_script_category_and_gesture(nvda):
+	f = nvda.mod.GlobalPlugin.script_labelThis
+	assert f.gestures == ["kb:NVDA+shift+l"]
+	assert nvda.mod.GlobalPlugin.scriptCategory == "Hamdel Labels"
+
+
+def test_store_keeps_game_section(nvda):
+	p = make_plugin(nvda)
+	pack = {"format": "hamdel-labels", "version": 1, "pack": {"name": "t"}, "targets": [
+		{"platform": "android", "app": "com.game", "labels": [], "game": {"version": 1,
+			"screens": [{"id": "s1", "hash": "0123456789abcdef"}],
+			"regions": [{"id": "r1", "screen": "s1", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.2, "label": "Play"}]}}]}
+	merged, stats = nvda.mod.core.merge(p.store.pack, pack)
+	p.store.replace_pack(merged)
+	data = json.load(open(str(nvda.path / "hamdelLabels.hlabels"), encoding="utf-8"))
+	assert data["targets"][0]["game"]["regions"][0]["label"] == "Play"
+	assert nvda.mod.core.parse(nvda.mod.core.export_pack(p.store.pack))[0] is not None
